@@ -116,6 +116,28 @@ test('an empty core.hooksPath: FAIL on the hooks-path row only', () => {
   assert.deepEqual(d.failed, ['hooks-path']);
 });
 
+// install writes the absolute <root>/.githooks; a relative ".githooks" is the same directory.
+// Both spellings are healthy, and re-running setup-hooks.sh must not bring a warning back.
+test('hooks-path is PASS for the absolute path install writes and for a relative .githooks', () => {
+  const dir = healthy();
+  const row = () => doctor(dir).json.checks.find((c) => c.id === 'hooks-path');
+  assert.equal(git(dir, 'config', '--local', '--get', 'core.hooksPath').stdout.trim(), path.join(dir, '.githooks'));
+  assert.equal(row().status, 'PASS', JSON.stringify(row()));
+  git(dir, 'config', '--local', 'core.hooksPath', '.githooks');
+  assert.equal(row().status, 'PASS', JSON.stringify(row()));
+  git(dir, 'config', '--local', 'core.hooksPath', '.githooks/');
+  assert.equal(row().status, 'PASS', JSON.stringify(row()));
+});
+
+test('hooks-path is WARN when core.hooksPath points at another directory', () => {
+  const dir = healthy();
+  git(dir, 'config', '--local', 'core.hooksPath', path.join(tmp('elsewhere-'), '.githooks'));
+  const d = doctor(dir);
+  assert.equal(d.code, 0, 'a WARN row does not fail the run');
+  assert.ok(d.warned.includes('hooks-path'), JSON.stringify(d.json.checks, null, 1));
+  assert.match(d.json.checks.find((c) => c.id === 'hooks-path').message, /setup-hooks/);
+});
+
 test('a hook that lost its executable bit: FAIL on the hook-executable row', { skip: process.platform === 'win32' }, () => {
   const dir = healthy();
   fs.chmodSync(path.join(dir, '.githooks/pre-push'), 0o644);

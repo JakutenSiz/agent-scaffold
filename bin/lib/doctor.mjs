@@ -95,9 +95,15 @@ export function runDoctor(targetArg) {
   if (!inRepo) add('hooks-path', 'WARN', 'not a git repository: core.hooksPath cannot be checked');
   else {
     const value = (gp.stdout ?? '').trim();
+    // `install`, `setup-hooks.*` and the SessionStart hook write the absolute <root>/.githooks
+    // (a sub-repo needs that form); ".githooks" typed by hand is the same directory. The row
+    // judges where the value points, not how it is spelled.
+    const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+    const sameDir = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
     if (!value) add('hooks-path', 'FAIL', 'core.hooksPath is empty: the git hooks do not run (git config core.hooksPath .githooks)');
-    else if (value.replace(/\/$/, '') !== '.githooks') add('hooks-path', 'WARN', `core.hooksPath is "${value}", not .githooks`);
-    else add('hooks-path', 'PASS', 'core.hooksPath = .githooks');
+    else if (!sameDir(real(path.resolve(target, value)), real(path.join(target, '.githooks')))) {
+      add('hooks-path', 'WARN', `core.hooksPath is "${value}", which is not this project's .githooks (moved or copied repo? run setup-hooks.sh)`);
+    } else add('hooks-path', 'PASS', "core.hooksPath points at this project's .githooks");
   }
   const hooksDir = abs(target, '.githooks');
   const hookFiles = fs.existsSync(hooksDir) ? fs.readdirSync(hooksDir).filter((f) => fs.statSync(path.join(hooksDir, f)).isFile()) : [];
