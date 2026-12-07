@@ -52,6 +52,35 @@ test('summaryLine is empty when nothing is wrong', () => {
   assert.equal(summaryLine({ rules: [], advice: [], unknown: [], duplicates: [] }), '');
 });
 
+// A project document may cite a rule with its brackets; only a line that starts with the id
+// defines (or wrongly restates) it.
+test('rulesIn: an id inside a line is a citation, an id that starts the line is a definition', () => {
+  const text = [
+    '- [P-01] No fake physics.',
+    'Motion comes from forces only [P-01]; see also `[P-02]` and rules [R-10], [R-11].',
+    '- Physics runs headless [P-03].',
+    '1. [P-04] Numbered definition.',
+    '> [P-05] Quoted definition.',
+    '| [P-06] | table definition |',
+    '  * [P-07] indented bullet definition',
+  ].join('\n');
+  assert.deepEqual(rulesIn(text).map((r) => r.id), ['P-01', 'P-04', 'P-05', 'P-06', 'P-07']);
+});
+
+test('inventory: bracketed citations in other documents are not duplicates', () => {
+  const dir = project({
+    'docs/agent-working-rules.md': '- [R-01] Delegate reading.\n- [P-01] No fake physics.\n',
+    'CLAUDE.md': 'Vehicle motion comes from forces only `[P-01]`. Delegation: [R-01].\n',
+    'task-board.md': '- **Project rules [P-01] apply in every session.**\n',
+  });
+  try {
+    const inv = inventory(dir, DEFAULTS);
+    assert.deepEqual(inv.rules.map((r) => r.id), ['P-01', 'R-01']);
+    assert.deepEqual(inv.duplicates, []);
+    assert.equal(summaryLine(inv), '');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 // Lock for the package itself: every id an enforcer in core/ cites exists in the rulebook,
 // and no id is defined twice.
 test('core/ is consistent: no unknown or duplicate rule ids', () => {

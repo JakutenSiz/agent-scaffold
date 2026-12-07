@@ -155,7 +155,7 @@
       "class": "engine"
     },
     "docs/memory-bank-schema.json": {
-      "sha256": "11b9ca507a7fff37cae522989adb00e078ba26cafcde87ba06a8114a09ef87dc",
+      "sha256": "91ea6968016e8aac9cad7f0d38555a300c3878f55c90b3b67306d04541f8d9fa",
       "class": "hybrid"
     },
     "docs/tool-traps.md": {
@@ -327,7 +327,7 @@
       "class": "engine"
     },
     "scripts/rule-inventory.mjs": {
-      "sha256": "a52d7543f092706cc083f096199d03c8618fa242c673a4f2005bffc0fa203388",
+      "sha256": "c0c01d907fa226d992fa35d89fef0396e1b6ac8b11a9f4e3f3c43ad901edcf8c",
       "class": "engine"
     },
     "setup-hooks.bat": {

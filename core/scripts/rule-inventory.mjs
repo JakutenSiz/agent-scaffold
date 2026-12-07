@@ -11,9 +11,11 @@
  *
  * How it reads:
  *   - Rule sources: the working rules, CLAUDE.md, the memory-bank guide, the task board
- *     and the coordination file. A rule is a line carrying an id in brackets: [R-12].
- *     The first line that carries an id defines it. Projects may add their own series
- *     with another capital letter ([P-01]).
+ *     and the coordination file. A rule is defined by a line that STARTS with its id in
+ *     brackets ("- [R-12] ..."; a list marker, quote mark or table pipe may come first).
+ *     The first such line defines it; the same id opening a line in another file is a
+ *     duplicate. An id further into a line ("see [R-12]", "(P-07)") is a citation and is
+ *     not counted. Projects may add their own series with another capital letter ([P-01]).
  *   - Enforcers: files under .claude/hooks, scripts and .githooks whose first lines
  *     contain "Enforces: R-01, R-02".
  *
@@ -33,7 +35,9 @@ import { loadConfig } from './lib/config.mjs';
 import { isMainModule } from './lib/main-module.mjs';
 
 const ID = '[A-Z]-[0-9]{2,3}';
-const DEFINITION_RE = new RegExp('\\[(' + ID + ')\\]', 'g');
+// A definition STARTS its line with the bracketed id, after an optional list marker, quote
+// mark or table pipe. A bracketed id further into a line cites a rule defined elsewhere.
+const DEFINITION_RE = new RegExp('^[\\s>|]*(?:(?:[-*+]|[0-9]+[.)])\\s+)?\\[(' + ID + ')\\]');
 const ENFORCES_RE = new RegExp('Enforces:\\s*((?:' + ID + ')(?:\\s*,\\s*(?:' + ID + '))*)');
 const HEADER_LINES = 20;
 const ENFORCER_DIRS = ['.claude/hooks', 'scripts', '.githooks'];
@@ -46,10 +50,10 @@ export function rulesIn(text) {
   text.split('\n').forEach((raw, i) => {
     if (/^\s*```/.test(raw)) { fenced = !fenced; return; }
     if (fenced) return;
-    for (const m of raw.matchAll(DEFINITION_RE)) {
-      const rest = raw.slice(m.index + m[0].length).replace(/[*_`]/g, '').trim();
-      out.push({ id: m[1], text: rest.slice(0, 90), line: i + 1 });
-    }
+    const m = raw.match(DEFINITION_RE);
+    if (!m) return;
+    const rest = raw.slice(m[0].length).replace(/[*_`]/g, '').trim();
+    out.push({ id: m[1], text: rest.slice(0, 90), line: i + 1 });
   });
   return out;
 }

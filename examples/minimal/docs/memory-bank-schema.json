@@ -1,5 +1,5 @@
 {
-  "$comment": "Machine-checked required headings per memory-bank file, derived from the ## headings of core/templates/memory-bank/*.md. Checked by scripts/memory-bank-check.mjs (rule R-21). Each 'match' is a case-insensitive regex tested against the text of every markdown heading (# to ######) in the file; at least one heading must match. If the project language is not English, bootstrap updates the 'match' patterns in this file to the translated heading texts (keep the English alternatives if the files stay bilingual).",
+  "$comment": "Machine-checked required headings per memory-bank file, derived from the ## headings of core/templates/memory-bank/*.md. Checked by scripts/memory-bank-check.mjs (rule R-21). Each 'match' is a case-insensitive regex tested against the text of every markdown heading (# to ######) in the file; at least one heading must match. If the project language is not English, bootstrap updates the 'match' patterns in this file to the translated heading texts (keep the English alternatives if the files stay bilingual) and, for the same reason, every 'structure.table.afterHeading' pattern: it is the regex that finds the heading above a required table.",
   "version": 1,
   "files": {
     "projectbrief.md": {

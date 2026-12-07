@@ -261,7 +261,10 @@ scripts look for (`✅ DONE <date>`, `refreshed <date>`, `[expires: YYYY-MM-DD]`
 are translated **through the config** rather than left in English: the board item's
 field names (`board.fields`) and the memory-bank headings — when you translate the
 memory-bank section headings, update the matching `match` patterns in
-`docs/memory-bank-schema.json`, or `memory-bank-check` will report every file.
+`docs/memory-bank-schema.json` **and** the `structure.table.afterHeading` pattern of
+`repoMap.md` in the same file (it finds the "start here" table by its heading), or
+`memory-bank-check` will report every file. Keep the English alternative in each pattern
+(`"start here|<translated heading>"`).
 
 ---
 
@@ -303,7 +306,7 @@ node scripts/repomap-check.mjs <each repo dir> --all # audits EVERY tracked sour
 node scripts/memory-bank-archive.mjs --all           # dry run, nothing to move
 node scripts/git-hygiene-watch.mjs                   # informational: merged branches and worktrees that pre-date the scaffold
 node scripts/rule-inventory.mjs --strict             # exit 0: every rule id cited by code exists in the rulebook
-sh setup-hooks.sh   (or setup-hooks.bat)             # core.hooksPath set for every repo; .githooks/* executable
+sh setup-hooks.sh   (or setup-hooks.bat)             # core.hooksPath set for every repo (written as the absolute <root>/.githooks; doctor accepts that and a relative .githooks alike); .githooks/* executable
 grep -rn "{{" . --include=*.md | grep -v node_modules   # must be empty
 grep -rn "<!-- fill:" . --include=*.md                  # must be empty
 ```

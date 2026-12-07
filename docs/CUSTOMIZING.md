@@ -35,8 +35,9 @@ suppressions`, and the status emoji on board items.
 
 ## 3. Rules (`docs/agent-working-rules.md`, `docs/memory-bank-guide.md`)
 
-Change a rule in its one home and nowhere else. Add project hard rules to section 6 of the
-working rules and to the board's "Pinned policies", dated and attributed.
+Change a rule in its one home and nowhere else. Add project hard rules to section 8 of the
+working rules ("Guard-rails the human has set") and to the board's "Pinned policies", dated
+and attributed.
 
 ## Adding a session-start line
 
@@ -82,7 +83,10 @@ Watch the warnings for a week or two; fix or suppress the false positives; then 
 Write it in its one home with a new id (`[R-nn]`, or your own series such as `[P-01]`
 for project rules) and decide at the same time what enforces it. If a hook or script
 does, put `// Enforces: P-01` in that file's header. `node scripts/rule-inventory.mjs`
-shows the result; `--strict` fails when code cites an id no document defines.
+shows the result; `--strict` fails when code cites an id no document defines, or when
+two files define the same id. A definition is a line that starts with the bracketed id
+(`- [P-01] …`); other documents cite the rule inline (`P-01`, `[P-01]`, "rule P-01") and
+never restate it at the start of a line of their own.
 
 ## More than one human
 
