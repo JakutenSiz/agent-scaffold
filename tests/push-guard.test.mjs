@@ -320,6 +320,18 @@ test('hooks path gate: config.pushGate.requireHooksPath=false turns it off', () 
   assert.equal(hook(fx, 'git push origin master:release').decision, 'ask');
 });
 
+test('hooks path gate: a repo not in the config is held to its own .githooks, not the project\'s', () => {
+  const fx = makeFixture({ hooks: false, configExtra: { repos: [{ name: 'other', path: 'other', deployBranches: [] }] } });
+  write(path.join(fx.project, '.githooks', 'pre-push'), '#!/bin/sh\nexit 0\n');
+  // unlisted repo without a pre-push hook of its own: no HOOKSPATH deny, the main/master ask stays
+  assert.equal(hook(fx, 'git push origin master').decision, 'ask');
+  // the same repo shipping its own pre-push hook but not wired: denied
+  write(path.join(fx.clone, '.githooks', 'pre-push'), '#!/bin/sh\nexit 0\n');
+  const r = hook(fx, 'git push origin master');
+  assert.equal(r.decision, 'deny');
+  assert.match(r.reason, /HOOKSPATH GATE/);
+});
+
 test('hooks path gate: a project without a shipped pre-push hook is not nagged', () => {
   const fx = makeFixture({ hooks: false });
   assert.equal(hook(fx, 'git push origin master:release').decision, 'ask');

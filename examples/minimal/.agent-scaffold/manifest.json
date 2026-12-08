@@ -59,7 +59,7 @@
       "class": "engine"
     },
     ".claude/hooks/push-guard.mjs": {
-      "sha256": "9b874e31b223a389bc3a1dc8ee263c4b35b39f46cee1adde5b54664aca196dad",
+      "sha256": "f995dd366932878f036d1c743607c59dd7059f5be82d38fd872dcd61435ef85a",
       "class": "engine"
     },
     ".claude/hooks/read-guard.mjs": {

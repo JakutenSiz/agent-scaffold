@@ -307,8 +307,11 @@ function evaluate(inv, ctx) {
   if (!deployHit.length) return {};
 
   // 2a — HOOKSPATH: is the pre-push gate actually wired in this clone? Only enforced when the
-  // project ships a pre-push hook; git failures stay fail-open.
-  if ((config.pushGate?.requireHooksPath ?? true) && existsSync(path.join(root, '.githooks', 'pre-push'))) {
+  // project ships a pre-push hook; git failures stay fail-open. A repo listed in the config shares
+  // the project's .githooks; an unlisted repo (another project pushed from this session) is held to
+  // its own .githooks, not to this project's.
+  const hooksHome = matchedRepo ? root : top;
+  if ((config.pushGate?.requireHooksPath ?? true) && existsSync(path.join(hooksHome, '.githooks', 'pre-push'))) {
     try {
       let hp = '';
       try {
