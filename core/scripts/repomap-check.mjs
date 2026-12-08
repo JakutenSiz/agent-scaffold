@@ -30,6 +30,10 @@
 // pairs (Turkish dotted/dotless I, for example) still matches file names: plain
 // `toLowerCase()` turns "İ" into "i" + a combining dot and the match silently fails.
 //
+// SPLIT MAPS: when <memoryBank.dir>/repoMap/<area>.md files exist (see repomap-split.mjs), coverage is
+// searched in the index plus all area files (name order); "added since the map's last commit" also
+// looks at the area directory.
+//
 // Customizable per repo with <repoDir>/<memoryBank.dir>/repomap-guard.json:
 //   { "inventorySegments": [...], "ignore": ["<regex>", ...] }
 //
@@ -44,7 +48,7 @@
 // Exit code: 0 = clean, 1 = there are files missing from the map, 2 = bad argument,
 // 0 = no repoMap.md exists at all (fail-open) or a git error (fail-open).
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { loadConfig, repoFor } from './lib/config.mjs';
 import { isMainModule } from './lib/main-module.mjs';
@@ -144,7 +148,13 @@ export function check({ repoDir, range = '', all = false }) {
   const mapRel = `${memoryBankDir}/repoMap.md`;
   const mapAbs = path.join(repoDir, mapRel);
   if (!existsSync(mapAbs)) return { skipped: 'no repoMap.md' };
-  const map = readFileSync(mapAbs, 'utf8');
+  let map = readFileSync(mapAbs, 'utf8');
+  try {
+    const areaDir = path.join(repoDir, memoryBankDir, 'repoMap');
+    for (const f of readdirSync(areaDir).filter((x) => x.endsWith('.md')).sort()) {
+      try { map += '\n' + readFileSync(path.join(areaDir, f), 'utf8'); } catch { /* unreadable area file */ }
+    }
+  } catch { /* no area directory: single-file map */ }
   let guard = {};
   try {
     guard = JSON.parse(readFileSync(path.join(repoDir, memoryBankDir, 'repomap-guard.json'), 'utf8'));
@@ -164,7 +174,7 @@ export function check({ repoDir, range = '', all = false }) {
       mode = 'range';
       added = git(['log', '--diff-filter=A', '--name-only', '--format=', range, '--', '.']).split('\n');
     } else {
-      const since = git(['log', '-1', '--format=%aI', '--', mapRel]);
+      const since = git(['log', '-1', '--format=%aI', '--', mapRel, `${memoryBankDir}/repoMap`]);
       if (!since) {
         // repoMap.md was never committed (fresh bootstrap): a --since window would be
         // empty and report a FALSE GREEN. Audit every tracked file instead.

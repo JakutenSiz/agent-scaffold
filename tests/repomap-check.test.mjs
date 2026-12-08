@@ -201,3 +201,38 @@ test('argument resolves as a directory first, then as a config repo name; neithe
     assert.equal(bad.stdout, '');
   } finally { r.cleanup(); }
 });
+
+// --- split map: <memoryBank.dir>/repoMap/<area>.md is searched together with the index ---
+function missingSplit(indexText, areaText, file) {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'rmc-split-')));
+  const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: dir, stdio: 'ignore', env: scrubEnv() });
+  git('init', '-q');
+  fs.mkdirSync(path.join(dir, 'memory-bank', 'repoMap'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'memory-bank', 'repoMap.md'), indexText);
+  fs.writeFileSync(path.join(dir, 'memory-bank', 'repoMap', 'area.md'), areaText);
+  git('add', '-A');
+  git('commit', '-q', '-m', 'map');
+  fs.mkdirSync(path.join(dir, path.dirname(file)), { recursive: true });
+  fs.writeFileSync(path.join(dir, file), '');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'add');
+  try {
+    const out = execFileSync(process.execPath, [SCRIPT, dir, '--range', 'HEAD~1..HEAD', '--json'], { encoding: 'utf8', env: scrubEnv(), stdio: ['ignore', 'pipe', 'ignore'] });
+    return JSON.parse(out).missing;
+  } catch (e) {
+    return JSON.parse(e.stdout).missing;
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('split map: coverage is found in an area file', () => {
+  assert.deepEqual(missingSplit('# index', '- `providers/whisper.py` ASR', 'providers/whisper.py'), []);
+});
+test('split map: an inventory-dir file must be named in the index or an area file', () => {
+  assert.deepEqual(missingSplit('# index', '- `SharedPiece` here', 'src/components/SharedPiece.tsx'), []);
+  assert.deepEqual(missingSplit('# index', 'unrelated', 'src/components/SharedPiece.tsx'), ['src/components/SharedPiece.tsx']);
+});
+test('split map: a file in neither the index nor an area file is missing', () => {
+  assert.deepEqual(missingSplit('# index', 'unrelated', 'providers/whisper.py'), ['providers/whisper.py']);
+});
