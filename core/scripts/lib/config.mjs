@@ -42,6 +42,9 @@ export const DEFAULTS = {
   delegation: {
     // denyAfterReads / denyAfterEdits: 0 = never deny (warn only).
     warnAfterReads: 5, denyAfterReads: 10, countShell: true, warnAfterEdits: 15, denyAfterEdits: 0,
+    // managerTier: opt-in second level. true = an agent of type 'manager' (core/.claude/agents/manager.md)
+    // may open scout/analyst/worker/verifier; everything else stays denied. false = single-level tree.
+    managerTier: false,
     subagents: { scout: 'scout', analyst: 'analyst', worker: 'worker', verifier: 'verifier' },
   },
   session: {

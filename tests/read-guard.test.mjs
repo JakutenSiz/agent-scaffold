@@ -28,14 +28,18 @@ function setup(config = {}, { registerSid } = {}) {
   };
 }
 
-function run(env, { mode, sid, tool, command, agentId }) {
+function run(env, { mode, sid, tool, command, agentId, agentType, spawnType }) {
   return spawnSync(process.execPath, [hookPath, mode], {
     input: JSON.stringify({
       cwd: env.project,
       session_id: sid,
       ...(agentId ? { agent_id: agentId } : {}),
+      ...(agentType ? { agent_type: agentType } : {}),
       tool_name: tool,
-      tool_input: command !== undefined ? { command } : {},
+      tool_input: {
+        ...(command !== undefined ? { command } : {}),
+        ...(spawnType ? { subagent_type: spawnType } : {}),
+      },
     }),
     encoding: 'utf8',
     env: { ...process.env, READ_GUARD_STATE_DIR: env.stateDir },
@@ -182,6 +186,44 @@ test('recursion gate: a subagent spawning Agent/Task/Workflow is denied', () => 
     assert.equal(run(env, { mode: 'pre', sid: 'sid-rec', tool: 'Agent' }).stdout, '');
   } finally {
     env.cleanup();
+  }
+});
+
+test('manager tier (opt-in): a manager may open only scout/analyst/worker/verifier', () => {
+  const env = setup({ delegation: { managerTier: true } });
+  try {
+    const spawn = (spawnType, tool = 'Agent') =>
+      run(env, { mode: 'pre', sid: 'sid-mgr', tool, agentId: 'm-1', agentType: 'manager', spawnType });
+    for (const t of ['scout', 'analyst', 'worker', 'verifier']) {
+      assert.equal(spawn(t).stdout, '', t + ' must be allowed');
+    }
+    for (const t of ['manager', 'general-purpose', 'Explore', '']) {
+      const o = out(spawn(t));
+      assert.equal(o.hookSpecificOutput.permissionDecision, 'deny', 'type ' + t);
+      assert.match(o.hookSpecificOutput.permissionDecisionReason, /scout\/analyst\/worker\/verifier/);
+    }
+    for (const tool of ['Task', 'Workflow']) {
+      assert.equal(out(spawn('worker', tool)).hookSpecificOutput.permissionDecision, 'deny', tool);
+    }
+    // a non-manager subagent stays denied even for a worker type
+    const w = out(run(env, { mode: 'pre', sid: 'sid-mgr', tool: 'Agent', agentId: 'w-1', agentType: 'worker', spawnType: 'scout' }));
+    assert.equal(w.hookSpecificOutput.permissionDecision, 'deny');
+    assert.match(w.hookSpecificOutput.permissionDecisionReason, /single-level/);
+  } finally {
+    env.cleanup();
+  }
+});
+
+test('manager tier is off by default: a manager spawning a worker type is denied', () => {
+  for (const config of [{}, { delegation: { managerTier: false } }]) {
+    const env = setup(config);
+    try {
+      const o = out(run(env, { mode: 'pre', sid: 'sid-mgr-off', tool: 'Agent', agentId: 'm-1', agentType: 'manager', spawnType: 'worker' }));
+      assert.equal(o.hookSpecificOutput.permissionDecision, 'deny');
+      assert.match(o.hookSpecificOutput.permissionDecisionReason, /single-level/);
+    } finally {
+      env.cleanup();
+    }
   }
 });
 

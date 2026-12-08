@@ -98,6 +98,14 @@ Rename the files under `.claude/agents/`, the `name:` in their frontmatter, and
 `delegation.subagents` in the config. Codex profiles in `.codex/config.toml` are named
 independently; keep them aligned by hand.
 
+## Enabling the manager tier (two-level agent tree)
+
+The agent tree is single-level by default. To let the main session open sub-orchestrators,
+set `"delegation": { "managerTier": true }`. An agent of type `manager`
+(`.claude/agents/manager.md`) may then open only the four worker types
+(`delegation.subagents` names are honoured); read-guard denies every other spawn. The file is
+installed either way and stays inert while the key is false. Not part of any profile.
+
 ## Disabling a guard
 
 Remove its entry from `.claude/settings.json` `hooks`. Prefer loosening a parameter

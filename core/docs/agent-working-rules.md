@@ -34,7 +34,12 @@ decision-ready summaries enter the main context.
 - [R-02] **The agent tree is single-level.** Only the main agent delegates. A subagent
   never spawns its own subagent; if the job is bigger than its brief, it stops and
   reports back, and the main agent decides how to split it. (Unrestricted workers
-  recurse and loop; measured, not theoretical.)
+  recurse and loop; measured, not theoretical.) **Opt-in exception:** with
+  `delegation.managerTier: true` the main agent may open a `manager`
+  (`.claude/agents/manager.md`, top model, no Edit/Write, writes no code) for one lane of a
+  large job. A manager may open ONLY `scout`/`analyst`/`worker`/`verifier`; no other manager,
+  no generic/untyped agent, no fork, no Workflow (`read-guard` enforces it). Workers still
+  spawn nothing. Default is off.
 - [R-03] Generic subagents inherit the main model unless told otherwise — always pass the
   mid model to a generic subagent unless the sub-task truly needs the top model. Prefer
   the defined agents: their model, effort and tools are pinned in `.claude/agents/`.

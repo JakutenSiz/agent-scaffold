@@ -44,6 +44,21 @@ command, decision rights, commit authority. Add a board item for the job (code
 - Parts sharing a file → the same worker, in order.
 - State commit authority explicitly in every brief (default: no commit). A worker that may not commit leaves the tree; the orchestrator commits per part with a scoped `git add` of the listed files.
 
+## 4a. Two levels: managers (opt-in)
+
+Only when `delegation.managerTier` is true in the config. For independent, large sections
+(separate lanes or repos, long discovery-spec-code-test chains) open
+`subagent_type: "manager"`, independent ones in one message. A manager runs its section like
+a main conversation: it opens its own `scout`/`analyst`/`worker`/`verifier`, writes no code,
+and returns a decision-ready summary.
+
+- Brief: the section's goal, its boundary (files/lanes it must not touch), branch/worktree
+  name, acceptance criterion, steps that need a human (no deploy / env / migration apply).
+- Shared docs (board, coordination), top-level commits, the combined gate and talking to the
+  human stay with you; a manager only proposes what to write.
+- Do not open a manager for a one-step job: that goes straight to a worker. Each manager is a
+  top-model context (cost).
+
 ## 5. Verification
 
 A worker runs only its spec's narrow acceptance (one test file, a syntax check) and fixes
@@ -57,7 +72,7 @@ updated, `repoMap.md` updated for new files.
 
 ## Pitfalls
 
-- A worker that finds the job bigger than its brief must stop and report; the split is the orchestrator's decision. Workers never spawn workers.
+- A worker that finds the job bigger than its brief must stop and report; the split is the orchestrator's decision. Workers never spawn workers (a `manager`, opt-in, is the one exception — it opens only the four worker types).
 - A worker killed by a rate limit or timeout: measure the tree (`git status`, `git diff --stat`) before starting a replacement; brief the replacement with the measured state and a do-not-touch list.
 - Two workers on the same file = merge damage. Serialize.
 - The checkout is shared: briefs forbid `git stash`, `git reset --hard`, `git checkout -- <path>`, `git restore <path>`, `git clean -f`, `--autostash`.

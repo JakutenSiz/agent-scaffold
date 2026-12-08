@@ -49,6 +49,16 @@ a worker spawned workers that spawned workers. Now a subagent that finds its job
 stops and reports; the split is the architect's decision. The hook denies subagent → subagent
 spawns as a second line of defense behind the agent definitions.
 
+One opt-in exception exists: `delegation.managerTier: true`. Large jobs have independent
+lanes whose discovery-spec-code-test chains are long; a top-model `manager` (no Edit/Write,
+writes no code) can run one lane like a main conversation and fan out to the four worker
+types. The gate keeps the cap at two levels: the hook lets only `agent_type: manager` spawn,
+only through `Agent`, only the four worker types — a manager opening a manager, a generic
+agent (which inherits the main model and could itself spawn), a fork or a Workflow is denied.
+It is off by default because each manager is a top-model context; `manager.md` is always
+installed (an engine file) but inert while the key is false, since the recursion gate then
+denies every spawn it makes.
+
 ## Memory bank per repo
 
 Agents forget between sessions; humans forget between weeks. The memory bank is the

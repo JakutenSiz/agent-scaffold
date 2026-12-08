@@ -65,6 +65,8 @@
   "docs": { "reports": "reports", "specs": "specs", "workingRules": "docs/agent-working-rules.md", "memoryBankGuide": "docs/memory-bank-guide.md", "memoryBankSchema": "docs/memory-bank-schema.json", "toolTraps": "docs/tool-traps.md" },
   "delegation": {
     "countShell": true,
+    "managerTier": false,
+    "$comment_managerTier": "Opt-in two-level agent tree. true = an agent of type 'manager' (.claude/agents/manager.md, Opus, no Edit/Write) may open ONLY scout/analyst/worker/verifier; read-guard denies everything else. false (default) = single-level tree: only the main agent delegates. Not a profile setting.",
     "$comment_edits": "Read/edit thresholds come from the profile: reads warn at warnAfterReads and are denied past denyAfterReads; edits warn at warnAfterEdits and are denied past denyAfterEdits. 0 = never deny. Set a number here only to override the profile.",
     "subagents": { "scout": "scout", "analyst": "analyst", "worker": "worker", "verifier": "verifier" }
   },

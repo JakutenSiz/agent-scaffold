@@ -71,7 +71,7 @@ const OLD_DEFAULTS = {
 // Dotted paths of keys added together with profiles (excluded from the golden comparison).
 const NEW_KEYS = [
   'profile', 'secrets', 'doneGate', 'handoff',
-  'git.hygiene.equivalentMerge',
+  'git.hygiene.equivalentMerge', 'delegation.managerTier',
   'memoryBank.reuseGate', 'pushGate.mapGate', 'pushGate.confirm', 'coordination.checkMode',
 ];
 
@@ -181,6 +181,13 @@ test('PROFILES contain no arrays (deepMerge would replace them wholesale)', () =
     }
   };
   for (const [n, layer] of Object.entries(cfg.PROFILES)) walk(layer, n);
+});
+
+test('delegation.managerTier is opt-in: false in every profile, only the user config turns it on', () => {
+  for (const profile of ['minimal', 'standard', 'strict']) {
+    assert.equal(resolved({ profile }).delegation.managerTier, false, profile);
+  }
+  assert.equal(resolved({ profile: 'strict', delegation: { managerTier: true } }).delegation.managerTier, true);
 });
 
 test('the user config beats the profile', () => {
