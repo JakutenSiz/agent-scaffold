@@ -117,10 +117,14 @@ decision-ready summaries enter the main context.
   older than `board.humanStepExpiryWeeks` is flagged — do it, or drop it with a reason.
 - [R-27] **Short sessions.** A main session that keeps a huge context re-reads it on every
   call. The `context-watch` hook tells you when the context passes
-  `session.context.warnTokens` or the session sat idle. When it does and the current
-  piece of work is done (or the new message is a new job), run the `handoff` skill
+  `session.context.warnTokens` or the session sat idle. When it does and the whole job
+  is done (or the new message is a new job), run the `handoff` skill
   (hand-over note + board → commit → push) and tell the user to clear the session — you
-  cannot clear it yourself. Ownership belongs to the work item, not the session: hand
+  cannot clear it yourself. **Never stop a long or autonomous job for this warning:**
+  write the session's work note (path in the hook note, `<session>-work-note.md`: goal,
+  done, next step, open workers, touched files, pending approvals) and keep going;
+  auto-compaction shrinks the context and the `SessionStart` `compact` hook hands the
+  note back (capped at 8 KiB). Ownership belongs to the work item, not the session: hand
   over at a stage boundary (decision → spec → code → combined gate → deploy →
   acceptance), never mid-stage without a note in "Handed-over work".
 

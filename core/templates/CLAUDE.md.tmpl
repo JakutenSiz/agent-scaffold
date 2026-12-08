@@ -53,6 +53,10 @@ Keeping the map honest: adding a source file means adding it to that repo's
 `{{MEMORY_BANK_DIR}}/reuse-registry.json`; the pre-edit hook rejects re-implementing a
 registered canonical piece.
 
+## Compact Instructions
+
+When compacting, keep: the user's original request and goal in their words, the current plan step and next step, open background workers/tasks and their ids, files touched and uncommitted, pending approvals, the board code/line, and the path of this session's work note (`.claude/.context-watch/<session>-work-note.md`). After compaction continue the job; do not stop to suggest `/clear`.
+
 ## Working conventions
 
 - Prose, comments and commit messages: {{PROSE_LANGUAGE}}. Match the surrounding language of the file you edit.
@@ -83,7 +87,7 @@ Delegation-first: the main agent is the architect; `scout` explores, `analyst` e
 a flow or a root cause, `worker` applies specs, `verifier` runs gates; cross-model review
 through a Codex lane. Single-level agent tree. A worker runs only the narrow check in
 its spec; the full gates run once on the combined tree before the push. Sessions stay
-short: close one with the `handoff` skill at a stage boundary. Durable syntheses go to
+short: close one with the `handoff` skill when the job is done or at a stage boundary; never stop a long or autonomous job for the context warning (write the work note and keep going). Durable syntheses go to
 `{{REPORTS_DIR}}/`, worker recipes to `{{SPECS_DIR}}/`, repeated procedures become
 skills. The full rules and the why: `docs/agent-working-rules.md`.
 

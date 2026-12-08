@@ -104,6 +104,19 @@ Remove its entry from `.claude/settings.json` `hooks`. Prefer loosening a parame
 (higher `denyAfterReads`, `failClosed: false`) over removing the hook; each guard exists
 because of a measured incident (see `DESIGN.md`).
 
+## Context cost options (settings, not installed by default)
+
+Two optional `.claude/settings.json` settings reduce what every call re-reads. Neither is
+written by the installer because they change the host's behaviour and fit some projects
+only:
+
+- `"autoCompactWindow": 350000` (a token count; pick it near `session.context.warnTokens`)
+  caps the main context by auto-compaction, which the `compact` hook above then recovers
+  from.
+- `"disableClaudeAiConnectors": true` stops the host from loading account-level connector
+  tool definitions at session start, which trims the opening load. Use it when the project
+  does not rely on those connectors.
+
 ## Adding a skill
 
 Follow the `new-skill` skill. Add the name to `session.skills` and to the "Rituals" section

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { lastUsage, decide, noteText, REPEAT_EVERY } from '../core/.claude/hooks/context-watch.mjs';
+import { lastUsage, decide, noteText, REPEAT_EVERY, workNotePath, compactNote, NOTE_CAP } from '../core/.claude/hooks/context-watch.mjs';
 
 const HOOK = fileURLToPath(new URL('../core/.claude/hooks/context-watch.mjs', import.meta.url));
 const T0 = Date.parse('2026-11-10T10:00:00Z');
@@ -101,5 +101,49 @@ test('end to end: config overrides, small context, subagent, off switch, missing
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
     fs.rmSync(bare, { recursive: true, force: true });
+  }
+});
+
+test('noteText: the big note never tells the agent to stop; it names the work-note path and keeps handoff for a finished job', () => {
+  const n = noteText({ kind: 'big' }, { context: 310400, idleMinutes: 2 }, { warnTokens: 300000, notePath: '.claude/.context-watch/s1-work-note.md' });
+  assert.match(n, /s1-work-note\.md/);
+  assert.match(n, /DO NOT stop/);
+  assert.match(n, /ENTIRELY done/);
+  assert.match(n, /\/handoff/);
+  const idle = noteText({ kind: 'idle' }, { context: 120000, idleMinutes: 95 }, { warnTokens: 300000 });
+  assert.match(idle, /NEW job/);
+  assert.match(idle, /do not stop/i);
+});
+
+test('compactNote: hands the work note back capped at NOTE_CAP, or says there is none; always says keep going', () => {
+  const missing = compactNote('', '.claude/.context-watch/s1-work-note.md');
+  assert.match(missing, /no work note/);
+  assert.match(missing, /keep going/i);
+  const big = compactNote('x'.repeat(NOTE_CAP + 500), 'p.md');
+  assert.match(big, /truncated/);
+  assert.ok(big.length < NOTE_CAP + 600);
+  assert.match(compactNote('goal: ship it', 'p.md'), /goal: ship it/);
+  assert.equal(workNotePath('/d', 's1'), path.join('/d', 's1-work-note.md'));
+});
+
+test('end to end SessionStart(compact): returns the work note as SessionStart context; other sources and subagents stay silent', () => {
+  const root = project();
+  try {
+    const dir = path.join(root, '.claude', '.context-watch');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 's1-work-note.md'), 'goal: finish P2\nnext: run tests\n');
+    const sess = (extra) => exec(root, undefined, { extra: { hook_event_name: 'SessionStart', transcript_path: undefined, ...extra } });
+    const hit = sess({ source: 'compact' });
+    const j = JSON.parse(hit.out).hookSpecificOutput;
+    assert.equal(j.hookEventName, 'SessionStart');
+    assert.match(j.additionalContext, /goal: finish P2/);
+    assert.match(j.additionalContext, /keep going/i);
+    assert.equal(sess({ source: 'startup' }).out, '');
+    assert.equal(sess({ source: 'compact', agent_id: 'w' }).out, '');
+    const none = JSON.parse(exec(root, undefined, { sid: 'other', extra: { hook_event_name: 'SessionStart', source: 'compact' } }).out);
+    assert.match(none.hookSpecificOutput.additionalContext, /no work note/);
+    assert.equal(exec(root, undefined, { env: { CONTEXT_WATCH: 'off' }, extra: { hook_event_name: 'SessionStart', source: 'compact' } }).out, '');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
   }
 });

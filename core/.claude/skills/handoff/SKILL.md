@@ -37,6 +37,7 @@ cheaper, and a short session is only safe if nothing lives only in the chat.
 ## Pitfalls (dated; keep adding)
 
 - **The agent cannot run `/clear` or `/compact`.** It can only ask the user to.
+- **The context warning is not a stop signal.** In a long/autonomous job (the user walked away, workers pending) do not run this ritual or ask for `/clear`: write the work note (`.claude/.context-watch/<session>-work-note.md`) and continue; the compact hook hands it back. The ritual is for a finished job or a new one.
 - **A handover note is not a diary.** Do not list "what I did this session" (git log and the board already hold that). The coordination file is read at every session start; every line added there enters every later session's context.
 - **"I'll write the note later" is how it stays in the chat.** If the context watchman fired and the new message is a new job, run this ritual BEFORE the job.
 - **Do not hand over mid-edit** (half-applied change, red test): reach the nearest consistent point first.

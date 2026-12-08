@@ -178,6 +178,16 @@ stage boundary: evidence into the board, a hand-over note, commit, push, and the
 user clears the session. The rule that makes this safe is that ownership belongs to the
 work item, not to the session — anything that lives only in the chat is lost by design.
 
+The warning must not become a stop signal: in one session a user started a long job and
+walked away, and the agent halted at the warning to ask for a `/clear`. So a job in
+progress is never stopped. The agent writes a per-session work note
+(`.claude/.context-watch/<session>-work-note.md`) and keeps going; auto-compaction shrinks
+the context, and a `SessionStart` hook with matcher `compact` (the same `context-watch`
+script) hands the note back, capped at 8 KiB, with "keep going". Handoff and `/clear` are
+for a finished job or a new one. The `## Compact Instructions` section of `CLAUDE.md`
+tells the compactor what to keep. Codex has no `compact` SessionStart source in its hook
+file, so only the Claude settings carry this branch.
+
 ## Guards on the way to production
 
 - **Behind-push gate**: pushing a branch that is behind its remote produced silent

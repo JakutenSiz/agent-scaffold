@@ -1,13 +1,18 @@
 #!/usr/bin/env node
 // Enforces: R-27
-// Context watch - UserPromptSubmit hook.
+// Context watch - UserPromptSubmit hook, plus SessionStart(source=compact) for the work note.
 //
 // WHY: in one measurement, 62% of a weekly quota went to re-reading a ~390k-token main
 // context on every single call. Auto-compaction puts a ceiling on that; this hook catches
 // the moment the work is DONE: when the context passes a threshold, or when the session was
-// idle long enough for the prompt cache to expire, it injects a short note telling the agent
-// to run the handoff skill (save notes + board -> commit -> push) and to ask the user to
-// type /clear. The hook cannot run /clear itself.
+// idle long enough for the prompt cache to expire, it injects a short note. A finished job or a
+// NEW job: run the handoff skill (save notes + board -> commit -> push) and ask the user to
+// type /clear (the hook cannot run /clear itself). A long/autonomous job in progress must
+// NEVER be stopped for this: the agent writes a per-session work note
+// (<state-dir>/<session>-work-note.md: goal, done, next step, open workers/tasks, touched
+// files, pending approvals) and keeps going; auto-compaction shrinks the context and the
+// SessionStart(source=compact) branch of this same script hands the note back
+// (capped at NOTE_CAP bytes) with "keep going".
 //
 // Triggers (config.session.context, see scripts/lib/config.mjs):
 //   warnTokens      context size that triggers the "big" note (default 300000)
@@ -27,6 +32,7 @@ import path from 'node:path';
 import { loadConfig } from '../../scripts/lib/config.mjs';
 import { isMainModule } from '../../scripts/lib/main-module.mjs';
 
+export const NOTE_CAP = 8 * 1024; // work note handed back after a compact is cut at this size
 export const REPEAT_EVERY = 8; // messages between repeats of the "big" note in one session
 const TAIL_BYTES = 4 * 1024 * 1024;
 
@@ -63,14 +69,28 @@ export function decide({ context, idleMinutes, sinceWarn }, limits) {
   return { kind: 'none' };
 }
 
-export function noteText(decision, { context, idleMinutes }, { warnTokens, handoffSkill = 'handoff' }) {
+/** Per-session work note: the agent writes it before a compact, the SessionStart(compact) branch returns it. */
+export function workNotePath(stateDir, sid) {
+  return path.join(stateDir, `${sid}-work-note.md`);
+}
+
+export function noteText(decision, { context, idleMinutes }, { warnTokens, handoffSkill = 'handoff', notePath = '.claude/.context-watch/<session>-work-note.md' }) {
   const ritual = `run the /${handoffSkill} skill (measured packet via node scripts/handoff-packet.mjs <item-code> --write, then board -> commit -> push), then tell the user in one line to type /clear and continue in a fresh session. You cannot run /clear yourself.`;
   const k = Math.round(context / 1000);
   if (decision.kind === 'idle')
-    return `CONTEXT WATCH: the session sat idle for ${Math.round(idleMinutes)} min and the context is ${k}k tokens - the prompt cache expired, so this message makes the whole context be re-written. If this message starts a NEW job, BEFORE starting it ${ritual} If it continues the same job, carry on and do not repeat this note to the user.`;
+    return `CONTEXT WATCH: the session sat idle for ${Math.round(idleMinutes)} min and the context is ${k}k tokens - the prompt cache expired. If this message starts a NEW job, BEFORE starting it ${ritual} If it continues the same job, or is a background task/worker notification, do not stop: carry on and do not repeat this note to the user.`;
   if (decision.kind === 'big')
-    return `CONTEXT WATCH: context is ${k}k tokens (threshold ${Math.round(warnTokens / 1000)}k). Every call re-reads it. When the current piece of work is done, or if this message is a NEW job: ${ritual} If you are mid-task, finish it first, then hand off.`;
+    return `CONTEXT WATCH: context is ${k}k tokens (threshold ${Math.round(warnTokens / 1000)}k). Every call re-reads it. If you are in the middle of a long or autonomous job (the user started it and walked away, workers or background tasks are pending, plan steps remain): DO NOT stop and do not suggest /clear or a handoff. First write or update a short work note at ${notePath} (goal, done, next step, open workers/tasks, touched files, pending approvals), then continue where you were. Auto-compaction will shrink the context and the note will be handed back to you. Run the handoff only when the job is ENTIRELY done or this message is a NEW job: ${ritual}`;
   return '';
+}
+
+/** SessionStart(source=compact): hand the work note back and tell the agent to keep going. */
+export function compactNote(content, notePath) {
+  const head = 'CONTEXT WATCH: auto-compaction just happened; the summary may be incomplete. If a job is in progress do NOT stop and do not suggest /clear or a handoff - keep going from the step you were on.';
+  const body = String(content || '').trim();
+  if (!body) return `${head} This session has no work note (${notePath}); continue from the summary, the coordination file and git log.`;
+  const cut = body.length > NOTE_CAP ? body.slice(0, NOTE_CAP) + '\n...(truncated; the full note is in the file)' : body;
+  return `${head} The work note you wrote before the compaction (${notePath}):\n${cut}`;
 }
 
 function readTail(file) {
@@ -100,13 +120,24 @@ export function run(input, { now = Date.now(), stateDir } = {}) {
   const handoffSkill = ctx.handoffSkill ?? 'handoff';
   const offEnv = ctx.offEnv ?? 'CONTEXT_WATCH';
   if (/^off$/i.test(process.env[offEnv] || '')) return '';
-  if (input.agent_id || !input.transcript_path) return ''; // subagents: main session only
+  if (input.agent_id) return ''; // subagents: main session only
+  const sid = String(input.session_id || 'nosession').replace(/[^\w-]/g, '').slice(0, 64);
+  const dir = stateDir || path.join(root, '.claude', '.context-watch');
+  const notePath = workNotePath(dir, sid);
+  const shownPath = path.relative(root, notePath) || notePath;
+  if (input.hook_event_name === 'SessionStart') {
+    if (input.source !== 'compact') return '';
+    let content = '';
+    try {
+      content = readFileSync(notePath, 'utf8');
+    } catch {}
+    return compactNote(content, shownPath);
+  }
+  if (!input.transcript_path) return '';
 
   const last = lastUsage(readTail(input.transcript_path));
   if (!last) return '';
 
-  const sid = String(input.session_id || 'nosession').replace(/[^\w-]/g, '').slice(0, 64);
-  const dir = stateDir || path.join(root, '.claude', '.context-watch');
   const stateFile = path.join(dir, `${sid}.json`);
   let state = {};
   try {
@@ -123,7 +154,7 @@ export function run(input, { now = Date.now(), stateDir } = {}) {
     else if (sinceWarn != null) writeFileSync(stateFile, JSON.stringify({ counter: sinceWarn }));
   } catch {}
 
-  return noteText(decision, { context: last.context, idleMinutes }, { warnTokens: limits.warnTokens, handoffSkill });
+  return noteText(decision, { context: last.context, idleMinutes }, { warnTokens: limits.warnTokens, handoffSkill, notePath: shownPath });
 }
 
 if (isMainModule(import.meta.url)) {
@@ -131,7 +162,8 @@ if (isMainModule(import.meta.url)) {
     const input = JSON.parse(readFileSync(0, 'utf8'));
     const now = Number(process.env.CONTEXT_WATCH_NOW) || Date.now();
     const note = run(input, { now });
-    if (note) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: note } }));
+    const hookEventName = input.hook_event_name === 'SessionStart' ? 'SessionStart' : 'UserPromptSubmit';
+    if (note) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName, additionalContext: note } }));
   } catch {}
   process.exit(0);
 }
