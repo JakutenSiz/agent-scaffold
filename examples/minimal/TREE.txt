@@ -71,6 +71,7 @@ scripts/lib/coordination-table.mjs
 scripts/lib/gates.mjs
 scripts/lib/git-hygiene-common.mjs
 scripts/lib/main-module.mjs
+scripts/lib/transcript-roots.mjs
 scripts/lib/worktree-check.mjs
 scripts/list-configured-repos.mjs
 scripts/md-size-watch.mjs

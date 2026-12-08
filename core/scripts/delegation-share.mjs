@@ -20,15 +20,16 @@
 //   node scripts/delegation-share.mjs [--days 14] [--target 20-25] [--dir <transcript-dir>]
 //   --days N        look at transcripts modified in the last N days (default 14)
 //   --target A-B    target band for the main share, in percent (default 20-25)
-//   --dir PATH      read this transcript directory instead of ~/.claude/projects/<slug>
+//   --dir PATH      read this transcript directory instead of $CLAUDE_CONFIG_DIR/projects/<slug>
+//                   (when set) plus ~/.claude/projects/<slug>
 //   --help          print this text
 // The project slug is derived from the project root (the directory holding
 // agent-scaffold.config.json) by replacing every non-alphanumeric character with "-".
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { loadConfig } from './lib/config.mjs';
 import { isMainModule } from './lib/main-module.mjs';
+import { transcriptRoots } from './lib/transcript-roots.mjs';
 
 export const DEFAULT_DAYS = 14;
 export const DEFAULT_TARGET = [20, 25];
@@ -140,8 +141,11 @@ export function countTranscript(text) {
   return r;
 }
 
-/** Scan `dir` (sessions modified in the last `days` days) plus each session's subagent files. */
-export function scanDir(dir, days) {
+/**
+ * Scan `dir` (sessions modified in the last `days` days) plus each session's subagent files.
+ * `dir` may be one directory or a list (CLAUDE_CONFIG_DIR + ~/.claude roots); a missing one is skipped.
+ */
+export function scanDir(dirs, days) {
   const cutoff = Date.now() - days * 864e5;
   const main = emptyCounter();
   const sub = emptyCounter();
@@ -150,13 +154,15 @@ export function scanDir(dir, days) {
   const sessions = [];
   let sessionCount = 0;
   let subCount = 0;
-  let files = [];
-  try {
-    files = fs.readdirSync(dir);
-  } catch {
-    return { sessionCount, subCount, main, sub, sessions, types, typeDetail };
+  const files = []; // { dir, f }
+  for (const d of Array.isArray(dirs) ? dirs : [dirs]) {
+    try {
+      for (const f of fs.readdirSync(d)) files.push({ dir: d, f });
+    } catch {
+      // missing or unreadable directory: skipped
+    }
   }
-  for (const f of files) {
+  for (const { dir, f } of files) {
     if (!f.endsWith('.jsonl')) continue;
     const p = path.join(dir, f);
     let st;
@@ -236,14 +242,15 @@ const HELP = `Delegation share - Claude Code only; depends on the transcript lay
 Usage: node scripts/delegation-share.mjs [--days 14] [--target 20-25] [--dir <transcript-dir>]
   --days N       transcripts modified in the last N days (default ${DEFAULT_DAYS})
   --target A-B   target band for the main session's tool-call share, percent (default ${DEFAULT_TARGET.join('-')})
-  --dir PATH     transcript directory (default ~/.claude/projects/<slug of the project root>)
+  --dir PATH     transcript directory (default $CLAUDE_CONFIG_DIR/projects/<slug> and ~/.claude/projects/<slug>)
 Idea: the main session is the expensive one, so its share of all tool calls should stay low.`;
 
 function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) return console.log(HELP);
   const { root } = loadConfig(process.cwd());
-  const dir = args.dir || path.join(os.homedir(), '.claude', 'projects', slugFor(root));
+  const slug = slugFor(root);
+  const dir = args.dir || transcriptRoots().map((r) => path.join(r, slug));
   const summary = scanDir(dir, args.days);
   for (const line of buildReport({ days: args.days, target: args.target, ...summary })) console.log(line);
 }

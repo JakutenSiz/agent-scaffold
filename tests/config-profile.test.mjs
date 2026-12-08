@@ -71,7 +71,7 @@ const OLD_DEFAULTS = {
 const NEW_KEYS = [
   'profile', 'secrets', 'doneGate', 'handoff',
   'git.hygiene.equivalentMerge',
-  'memoryBank.reuseGate', 'pushGate.mapGate', 'pushGate.confirm', 'coordination.checkMode',
+  'memoryBank.reuseGate', 'memoryBank.notPendingMarker', 'pushGate.mapGate', 'pushGate.confirm', 'coordination.checkMode',
   'board.lint.longLine', 'board.lint.totalCeiling', 'board.lint.totalCeilingErrorFrom', 'board.lint.verifyEvidenceShas',
   'board.archiveSplitBytes', 'coordination.closedNoteMinAgeDays',
 ];
@@ -143,6 +143,7 @@ test('new mode keys default to today\'s behaviour', () => {
   assert.equal(c.pushGate.mapGate, 'block');
   assert.equal(c.pushGate.confirm, 'ask');
   assert.equal(c.coordination.checkMode, 'block');
+  assert.equal(c.memoryBank.notPendingMarker, '<!-- not-pending:');
 });
 
 test('config base keys: secrets, doneGate, equivalentMerge, handoff', () => {

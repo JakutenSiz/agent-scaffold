@@ -12,7 +12,8 @@
  * verbatim into `<memoryBank.dir>/archive/<file>-archive.md`. Nothing is
  * ever deleted. An entry that still matches one of config.memoryBank.pendingPhrases
  * (a case-insensitive substring match - e.g. "pending", "blocked", "flag off")
- * stays in place even if it is outside the window - better safe than lost.
+ * stays in place even if it is outside the window - better safe than lost - unless the entry
+ * body carries config.memoryBank.notPendingMarker (default `<!-- not-pending:`).
  *
  * Recognizes both `## YYYY-MM-DD ...` and `## DD.MM.YYYY ...` headings.
  *
@@ -48,6 +49,13 @@ export function isPending(text, phrases) {
   return phrases.some((p) => lower.includes(p.toLowerCase()));
 }
 
+// An entry carrying the explicit "not pending" marker (config.memoryBank.notPendingMarker) ignores the
+// pending phrases: the phrase list is coarse, so a closed entry that still mentions "flag off" would
+// otherwise stay forever. The marker line documents the evidence and moves to the archive with the entry.
+export function hasMarker(text, marker) {
+  return Boolean(marker) && text.toLowerCase().includes(marker.toLowerCase());
+}
+
 // Lines of a block, ending with exactly one blank separator (added only when missing).
 export function blockLines(lines, b) {
   const s = lines.slice(b.s, b.e + 1);
@@ -58,7 +66,7 @@ export function blockLines(lines, b) {
  * Plan the split of one file. Returns null when there are no `## ` entries, otherwise
  * { lines, blocks, toMove, toKeep, live } where `live` is the new content of the file (array of lines).
  */
-export function planArchive(raw, { days, pendingPhrases = [], today = new Date() }) {
+export function planArchive(raw, { days, pendingPhrases = [], notPendingMarker = '<!-- not-pending:', today = new Date() }) {
   const lines = raw.split(/\r?\n/);
   const h2 = [];
   lines.forEach((l, i) => { if (/^## /.test(l)) h2.push(i); });
@@ -68,7 +76,7 @@ export function planArchive(raw, { days, pendingPhrases = [], today = new Date()
     const e = (h2[i + 1] ?? lines.length) - 1;
     const body = lines.slice(s, e + 1).join('\n');
     const date = parseDate(lines[s]) || parseDate(body.slice(0, 400));
-    return { s, e, heading: lines[s], body, date, pending: isPending(body, pendingPhrases) };
+    return { s, e, heading: lines[s], body, date, pending: !hasMarker(body, notPendingMarker) && isPending(body, pendingPhrases) };
   });
   const age = (d) => Math.round((today - d) / 86400000);
   const toMove = blocks.filter((b) => b.date && age(b.date) > days && !b.pending);
@@ -120,7 +128,7 @@ function main() {
       if (!fs.existsSync(p)) continue;
       const raw = fs.readFileSync(p, 'utf8');
       const EOL = raw.includes('\r\n') ? '\r\n' : '\n';
-      const plan = planArchive(raw, { days: DAYS, pendingPhrases: config.memoryBank.pendingPhrases ?? [], today });
+      const plan = planArchive(raw, { days: DAYS, pendingPhrases: config.memoryBank.pendingPhrases ?? [], notPendingMarker: config.memoryBank.notPendingMarker ?? '', today });
       if (!plan) { console.log(`${repoName}/${file}: no dated \`## \` entries found`); continue; }
       const { lines, blocks, toMove, toKeep, live } = plan;
       if (!toMove.length) {

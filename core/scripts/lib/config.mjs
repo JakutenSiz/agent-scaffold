@@ -48,7 +48,7 @@ export const DEFAULTS = {
   // reuseGate: block | off - the reuse-registry deny in the map guardian (the map injection stays).
   // mapPathShare: max share (0-1] of mapBudgetBytes for the path-match block of the injected map slice.
   // repoMapIndexBytes / repoMapAreaBytes: md-size-watch warns (warning only) when repoMap.md / a repoMap/<area>.md exceeds them.
-  memoryBank: { dir: 'memory-bank', ceiling: 800, ceilingBytes: 65536, maxLineChars: 2048, windowDays: 14, mapBudgetBytes: 8000, mapPathShare: 0.6, repoMapIndexBytes: 24576, repoMapAreaBytes: 36864, pendingPhrases: ['pending', 'awaiting', 'waiting for', 'blocked'], reuseGate: 'block' },
+  memoryBank: { dir: 'memory-bank', ceiling: 800, ceilingBytes: 65536, maxLineChars: 2048, windowDays: 14, mapBudgetBytes: 8000, mapPathShare: 0.6, repoMapIndexBytes: 24576, repoMapAreaBytes: 36864, pendingPhrases: ['pending', 'awaiting', 'waiting for', 'blocked'], reuseGate: 'block', notPendingMarker: '<!-- not-pending:' },
   docs: { reports: 'reports', specs: 'specs', workingRules: 'docs/agent-working-rules.md', memoryBankGuide: 'docs/memory-bank-guide.md', memoryBankSchema: 'docs/memory-bank-schema.json', toolTraps: 'docs/tool-traps.md' },
   delegation: {
     // denyAfterReads / denyAfterEdits: 0 = never deny (warn only).
