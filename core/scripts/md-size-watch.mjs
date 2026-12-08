@@ -28,6 +28,11 @@
  *                                 longest line: memoryBank.maxLineChars, default 2048)
  * Files without a longest-line ceiling use board.maxLineChars.
  *
+ * repoMap (WARNING ONLY): <repo.path>/<memoryBank.dir>/repoMap.md over memoryBank.repoMapIndexBytes
+ * (default 24 KiB) and each <memoryBank.dir>/repoMap/<area>.md over memoryBank.repoMapAreaBytes
+ * (default 36 KiB) are reported with a pointer to `node scripts/repomap-split.mjs <repo>`. They never
+ * change the --strict exit code.
+ *
  * USAGE:
  *   node scripts/md-size-watch.mjs                 # human-readable table
  *   node scripts/md-size-watch.mjs --line          # single line for hooks (NO output if all under ceilings)
@@ -105,6 +110,40 @@ export function warningLine(overs) {
   );
 }
 
+/** repoMap size warnings: [{ file, byteCount, ceiling }] (index and area files, per configured repo). */
+export function repoMapWarnings(root, config) {
+  const idxCeiling = config.memoryBank.repoMapIndexBytes ?? 24576;
+  const areaCeiling = config.memoryBank.repoMapAreaBytes ?? 36864;
+  const out = [];
+  const measure = (rel, ceiling) => {
+    let size;
+    try {
+      size = fs.statSync(path.join(root, rel)).size;
+    } catch {
+      return;
+    }
+    if (ceiling && size > ceiling) out.push({ file: rel.split(path.sep).join('/'), byteCount: size, ceiling });
+  };
+  for (const r of config.repos ?? []) {
+    const mb = path.join(r.path || '.', config.memoryBank.dir);
+    measure(path.join(mb, 'repoMap.md'), idxCeiling);
+    let areas = [];
+    try {
+      areas = fs.readdirSync(path.join(root, mb, 'repoMap')).filter((f) => f.endsWith('.md')).sort();
+    } catch {
+      /* no area directory */
+    }
+    for (const f of areas) measure(path.join(mb, 'repoMap', f), areaCeiling);
+  }
+  return out;
+}
+
+export function repoMapWarningText(warnings) {
+  if (!warnings.length) return '';
+  const list = warnings.map((w) => `${w.file} bytes=${w.byteCount}/${w.ceiling}`).join(' · ');
+  return `REPOMAP SIZE WARNING: ${list} - warning only; split into areas with \`node scripts/repomap-split.mjs <repo>\`.`;
+}
+
 function resolveRoot(argv) {
   const i = argv.indexOf('--root');
   if (i >= 0) {
@@ -130,7 +169,8 @@ function main() {
   const strict = argv.includes('--strict');
 
   if (argv.includes('--line')) {
-    process.stdout.write(warningLine(over));
+    const rmText = repoMapWarningText(repoMapWarnings(root, config));
+    process.stdout.write(warningLine(over) + (over.length && rmText ? ' ' : '') + rmText);
     process.exit(strict && over.length ? 1 : 0);
   }
 
@@ -142,6 +182,9 @@ function main() {
       `  ${flag.padEnd(2)} ${m.file.padEnd(46)} lines=${m.lineCount}/${m.lines} bytes=${m.byteCount}/${m.bytes} ` +
         `longest-line=${m.longest}/${m.lineChars} (${pct(m)})`,
     );
+  }
+  for (const w of repoMapWarnings(root, config)) {
+    console.log(`  !  repoMap ${w.file.padEnd(40)} bytes=${w.byteCount}/${w.ceiling} (warning only; split: node scripts/repomap-split.mjs <repo>)`);
   }
   console.log(
     over.length

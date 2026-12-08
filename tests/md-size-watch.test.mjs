@@ -79,3 +79,41 @@ test('buildTargets reads every ceiling from config', () => {
 test('warningLine is empty when nothing is over', () => {
   assert.equal(warningLine([]), '');
 });
+
+// --- repoMap size warnings (warning only; never affects --strict) ---
+function runRepoMap(indexBytes, areaBytes, args = [], config = '{}') {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'md-size-rm-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'agent-scaffold.config.json'), config);
+    fs.mkdirSync(path.join(dir, 'memory-bank', 'repoMap'), { recursive: true });
+    fs.writeFileSync(path.join(dir, DEFAULTS.board.file), '# Board\n');
+    fs.writeFileSync(path.join(dir, 'memory-bank', 'repoMap.md'), ('x'.repeat(99) + '\n').repeat(Math.ceil(indexBytes / 100)));
+    fs.writeFileSync(path.join(dir, 'memory-bank', 'repoMap', 'big.md'), ('x'.repeat(99) + '\n').repeat(Math.ceil(areaBytes / 100)));
+    return spawnSync(process.execPath, [SCRIPT, '--root', dir, ...args], { encoding: 'utf8' });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('repoMap index over 24 KiB and an area file over 36 KiB are warned about in --line mode, exit 0 even with --strict', () => {
+  const res = runRepoMap(30_000, 40_000, ['--line', '--strict']);
+  assert.equal(res.status, 0);
+  assert.match(res.stdout, /REPOMAP SIZE WARNING: /);
+  assert.match(res.stdout, /memory-bank\/repoMap\.md bytes=\d+\/24576/);
+  assert.match(res.stdout, /memory-bank\/repoMap\/big\.md bytes=\d+\/36864/);
+  assert.match(res.stdout, /repomap-split\.mjs/);
+});
+
+test('repoMap under both ceilings prints nothing', () => {
+  assert.equal(runRepoMap(10_000, 10_000, ['--line']).stdout, '');
+});
+
+test('repoMap ceilings come from config.memoryBank', () => {
+  const res = runRepoMap(10_000, 10_000, ['--line'], JSON.stringify({ memoryBank: { repoMapIndexBytes: 5000, repoMapAreaBytes: 5000 } }));
+  assert.match(res.stdout, /repoMap\.md bytes=\d+\/5000/);
+  assert.match(res.stdout, /big\.md bytes=\d+\/5000/);
+});
+
+test('human-readable table lists the repoMap warnings', () => {
+  assert.match(runRepoMap(30_000, 10_000).stdout, /repoMap\.md.*bytes=\d+\/24576.*warning only/);
+});
