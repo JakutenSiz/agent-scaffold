@@ -99,7 +99,7 @@ export const GATES = [
   // ---- context and session
   {
     id: 'context-watch', file: HOOK + 'context-watch.mjs',
-    summary: 'context too large or session idle: tells the agent to hand off',
+    summary: 'context too large or session idle: long jobs keep going with a work note (handed back after compact); handoff only when the job is done',
     label: (c) => `warn (> ${num(c.session?.context?.warnTokens, 300000)} tokens)`,
     escape: (c) => `${c.session?.context?.offEnv ?? 'CONTEXT_WATCH'}=off`,
   },

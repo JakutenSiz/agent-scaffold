@@ -1,5 +1,6 @@
 .agent-scaffold/manifest.json
 .claude/agents/analyst.md
+.claude/agents/manager.md
 .claude/agents/scout.md
 .claude/agents/verifier.md
 .claude/agents/worker.md
@@ -65,6 +66,7 @@ scripts/git-hygiene-ignore.json
 scripts/git-hygiene-watch.mjs
 scripts/handoff-packet.mjs
 scripts/human-queue.mjs
+scripts/install-health.mjs
 scripts/lib/board-format.mjs
 scripts/lib/config.mjs
 scripts/lib/coordination-table.mjs
@@ -81,6 +83,7 @@ scripts/orphan-process.mjs
 scripts/pre-commit-check.mjs
 scripts/pre-push-check.mjs
 scripts/repomap-check.mjs
+scripts/repomap-split.mjs
 scripts/rule-inventory.mjs
 setup-hooks.bat
 setup-hooks.sh

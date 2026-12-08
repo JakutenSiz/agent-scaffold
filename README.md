@@ -179,7 +179,7 @@ What each gate does under the three profiles, generated from the code (`node cor
 | `read-guard-edits` main session keeps editing files instead of handing work to a worker | PreToolUse Edit\|Write | off | off | block (> 25 edits) | delegate to a worker (renews the allowance) or send a new prompt |
 | `read-guard-edits-reminder` one-time reminder after N edits in the main session | PreToolUse Edit\|Write | warn (at 30 edits) | warn (at 15 edits) | warn (at 10 edits) | none |
 | `read-guard-reset` resets the read/edit counters at every user prompt (bookkeeping, not a gate) | UserPromptSubmit | measure | measure | measure | none |
-| `context-watch` context too large or session idle: tells the agent to hand off | UserPromptSubmit | warn (> 600000 tokens) | warn (> 300000 tokens) | warn (> 200000 tokens) | CONTEXT_WATCH=off |
+| `context-watch` context too large or session idle: long jobs keep going with a work note (handed back after compact); handoff only when the job is done | SessionStart compact, UserPromptSubmit | warn (> 600000 tokens) | warn (> 300000 tokens) | warn (> 200000 tokens) | CONTEXT_WATCH=off |
 | `session-context` SessionStart note: coordination file, status lines, auto-pull | SessionStart | measure | measure | measure | none |
 | `ensure-agent-compat` links Codex and Claude hook sources; sets core.hooksPath when it is empty | SessionStart | measure | measure | measure | session.ensureHooksPath: true |
 | `map-guardian-map` injects the relevant repo-map slice on the first edit in a repo | PreToolUse Edit\|Write | measure | measure | measure | none |

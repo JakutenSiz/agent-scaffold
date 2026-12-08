@@ -6,6 +6,10 @@
       "sha256": "b7c785f148212591db6b46cebc6cc58476949b811359019f470bb3d730c67061",
       "class": "engine"
     },
+    ".claude/agents/manager.md": {
+      "sha256": "31afdac5f3a6a4147e1337561e7af63e7def14e4a7ebaeeed95d961d4759629b",
+      "class": "engine"
+    },
     ".claude/agents/scout.md": {
       "sha256": "aedbb86331a253a2a5591f46e9234261be66cf7cd16fb13717f6e0ec5baa92de",
       "class": "engine"
@@ -23,7 +27,7 @@
       "class": "engine"
     },
     ".claude/hooks/context-watch.mjs": {
-      "sha256": "9b73566fbd8cdf5e4b769c884bad4d743d0c322cd5c613986770908550811863",
+      "sha256": "e94866d12fd10fd7e3a0a466350054fd8cfc64c50c09d5b479700a42d947db28",
       "class": "engine"
     },
     ".claude/hooks/edit-check.mjs": {
@@ -51,7 +55,7 @@
       "class": "engine"
     },
     ".claude/hooks/map-guardian.mjs": {
-      "sha256": "a42a074e3d631e5728d1feeadcc2043b5fd8b7bbc1dac60a0f1cc405dbdc62a1",
+      "sha256": "d08260d585bb830792049c6c50c3d9104ed2f43eebe5d4dfc362d9b771087bb6",
       "class": "engine"
     },
     ".claude/hooks/push-guard.mjs": {
@@ -59,7 +63,7 @@
       "class": "engine"
     },
     ".claude/hooks/read-guard.mjs": {
-      "sha256": "84dbd3268df39962e1467360f558994f17c10290eb31a800fdae7220e17ffe89",
+      "sha256": "1c43ce3c0cf60c03ce1089282881de38745dbf72eb3792651e47d77c9e2e916f",
       "class": "engine"
     },
     ".claude/hooks/secret-shield.mjs": {
@@ -67,7 +71,7 @@
       "class": "engine"
     },
     ".claude/hooks/session-context.mjs": {
-      "sha256": "4d54d12cf1e6cc5ea9bd326ecf709fa98e6d9385242109cc846ac1ca4cbeb79c",
+      "sha256": "a63c76b118d2d12a53e0babf3fdc2667b06076bb2c25c159a2e2ac6a0da7384f",
       "class": "engine"
     },
     ".claude/hooks/test-runner-guard.mjs": {
@@ -75,7 +79,7 @@
       "class": "engine"
     },
     ".claude/settings.json": {
-      "sha256": "cc0114f5daf58cbd9427533b6d0ddf4f2b4d4bf146cd6756ad6cec6a7ef827fc",
+      "sha256": "43cbcb3524934f1ef654b75ac7a4d0578324199660505057378eeb1652c2e104",
       "class": "merge"
     },
     ".claude/skills/gate-ritual/SKILL.md": {
@@ -83,7 +87,7 @@
       "class": "hybrid"
     },
     ".claude/skills/handoff/SKILL.md": {
-      "sha256": "5c74bde2b49fd81f63619f9949296ba84b4e0de940ae8d3ceb3aa63b5173fc84",
+      "sha256": "8e27be55a92e8898a4ee13285134dc58b2daa939cfb5bf61b2c5b8139086567d",
       "class": "hybrid"
     },
     ".claude/skills/new-skill/SKILL.md": {
@@ -91,7 +95,7 @@
       "class": "engine"
     },
     ".claude/skills/orchestrator/SKILL.md": {
-      "sha256": "cbc4607de3517af920b9a95139f20d4faf21b168dd415464e8790cdbb00febd8",
+      "sha256": "16e6410942474e507bf40cb46744ab7c136f4d10fda4a340f9362a48d2efba0b",
       "class": "engine"
     },
     ".codex/config.toml": {
@@ -123,7 +127,7 @@
       "class": "seed"
     },
     "CLAUDE.md": {
-      "sha256": "f89024f6631b26a04693a86033bc1883884985d4e31093b5c8df4f38e10c11cd",
+      "sha256": "2edfca649dedead2e19452912d5b9eb500fa97597704f79506357ec06c3924e3",
       "class": "seed"
     },
     "GEMINI.md": {
@@ -143,7 +147,7 @@
       "class": "seed"
     },
     "docs/agent-working-rules.md": {
-      "sha256": "f1238a841162bb6d4be857c46bd8dad7717329e202e6aa287ce4bc9bab88f12f",
+      "sha256": "277bd2e13bb7c51498bd179a936d72ffa33a3da23af3f4418b66f19b6fbdd566",
       "class": "hybrid"
     },
     "docs/memory-bank-guide-appendix.md": {
@@ -151,7 +155,7 @@
       "class": "engine"
     },
     "docs/memory-bank-guide.md": {
-      "sha256": "ec000509413083497ce57070041feb6263a21268505213597e3287b9f0b80951",
+      "sha256": "c032478ca603091abd774ba6cc433e5e0341276a1c1fefd7e99e9e7f4b8bfe5c",
       "class": "engine"
     },
     "docs/memory-bank-schema.json": {
@@ -211,7 +215,7 @@
       "class": "seed"
     },
     "scripts/board-archive.mjs": {
-      "sha256": "9a3794e4129e5e8e9f27be3e10cfc77de92d1ffd9b6b358f9f62190efc1d697e",
+      "sha256": "98b4624e0942a26872fbebd033c6d2ad496f9c50e0a36f74c3f175bc929fa988",
       "class": "engine"
     },
     "scripts/board-duplicate.mjs": {
@@ -219,7 +223,7 @@
       "class": "engine"
     },
     "scripts/board-lint.mjs": {
-      "sha256": "f1fbf09c324c07b9f06ada8a7515f7c2ee5b99e14b8db1685ceffc991027165a",
+      "sha256": "c78e0d986166e23891953408c80dc189ab425485fcce0887d57785f8088f44ab",
       "class": "engine"
     },
     "scripts/board-staleness.mjs": {
@@ -227,7 +231,7 @@
       "class": "engine"
     },
     "scripts/coordination-archive.mjs": {
-      "sha256": "48ac27a7c286340c62d7c8aac258255cee7ec5a53166421e0e9a757099a6830e",
+      "sha256": "dd7e76b2af93e4572a4dc22ba780f9600ddd3d31a2d005be1fee5226d48bdb37",
       "class": "engine"
     },
     "scripts/delegation-share.mjs": {
@@ -266,12 +270,16 @@
       "sha256": "5a42bbabe2656eb78bafe2f68158b26497c3fdb38d6df7b87127e888a9779eaf",
       "class": "engine"
     },
+    "scripts/install-health.mjs": {
+      "sha256": "768882dcf0438d52136956aac53c77c702486e987d37c62551cd9fdeba4c91bf",
+      "class": "engine"
+    },
     "scripts/lib/board-format.mjs": {
       "sha256": "c1d4ecfbd662950e6bb8ab5a942f49f3eaf19a33f82d0d6247657e43ad8c2f17",
       "class": "engine"
     },
     "scripts/lib/config.mjs": {
-      "sha256": "789d4ea09d78d33bd9291cb1646dffb9f36cb780e238c225866f601b575a9727",
+      "sha256": "ae2029ebf423b1faf4c8b7cb059aa664e0412d90695f81f09878b53291f44f82",
       "class": "engine"
     },
     "scripts/lib/coordination-table.mjs": {
@@ -279,7 +287,7 @@
       "class": "engine"
     },
     "scripts/lib/gates.mjs": {
-      "sha256": "2c89f24cbd96ba670b3ddf2af2d3c3572e412029332a5d719a57a9e5c770a4e7",
+      "sha256": "bda0fbfc25bdcfba96affbdf18949c30d3146f54ea4153b6b0217a89719af93a",
       "class": "engine"
     },
     "scripts/lib/git-hygiene-common.mjs": {
@@ -303,7 +311,7 @@
       "class": "engine"
     },
     "scripts/md-size-watch.mjs": {
-      "sha256": "fd1565e7c78f4326b0ce6bdbe8caf145724fbb950522840d666c6223fda27d48",
+      "sha256": "5dd5b3bcc2808c280098b64bca73b4a1b1902d6c6520bef93decbaa80694477d",
       "class": "engine"
     },
     "scripts/memory-bank-archive.mjs": {
@@ -327,7 +335,11 @@
       "class": "engine"
     },
     "scripts/repomap-check.mjs": {
-      "sha256": "4ea35447dc8610cb7bc81d2c106555fdf123458fae1fa26a8a3064a87f829b1e",
+      "sha256": "47ab2977a4d4e92e813decbd0ceaa77a45d580002d667c93f5ce52209f805baa",
+      "class": "engine"
+    },
+    "scripts/repomap-split.mjs": {
+      "sha256": "4849e50068ba56d8f2d06fe8ff8a635a576cc01267fa60b55cbd2c21099fb89a",
       "class": "engine"
     },
     "scripts/rule-inventory.mjs": {
