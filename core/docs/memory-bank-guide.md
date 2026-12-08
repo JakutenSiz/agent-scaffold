@@ -73,6 +73,13 @@ node scripts/md-size-watch.mjs                         # ceiling check
 ## Keeping the map honest
 Adding a source file or module means adding it to that repo's `repoMap.md`; the push gate rejects a
 push whose new files cannot be found there (`node scripts/repomap-check.mjs <repo>` audits).
+
+When `repoMap.md` outgrows its ceiling (`memoryBank.repoMapIndexBytes`, warned by `md-size-watch`), keep it
+as a short index plus one file per area: `memory-bank/repoMap/<area>.md`. Wrap a block in
+`<!-- area: <name> | <one-line summary> -->` ... `<!-- /area -->` and run
+`node scripts/repomap-split.mjs <repo> [--write]` (dry run by default, idempotent); the block moves to the
+area file and one index line links to it. `repomap-check` and `map-guardian` read the area files too, so
+nothing in them is lost to the push gate or the first-edit map injection.
 Before writing a shared piece, check `reuse-registry.json`; the pre-edit guard rejects
 re-implementing a registered canonical piece.
 
