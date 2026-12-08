@@ -31,11 +31,20 @@ export const DEFAULTS = {
     ceiling: 4000, ceilingBytes: 262144, maxLineChars: 4096,
     // Field names of the compact item template. Translate them here if the board is not English.
     fields: { remaining: 'Remaining', lastEvidence: 'Last evidence', decision: 'Decision/blocker', trap: 'Trap', history: 'Full history', humanStep: 'Human step' },
-    lint: { mode: 'warn', escapeEnv: 'BOARD_LINT' },
+    // longLine: error | warn | off (L11, added/changed line over maxLineChars bytes).
+    // totalCeiling: error | warn | off (L12, board over ceilingBytes and the commit grows it); with `warn`,
+    // totalCeilingErrorFrom (ISO date, '' = never) turns it into an error from that day on.
+    // verifyEvidenceShas: L6 checks that a backticked sha in Last evidence exists in one of `repos`.
+    lint: { mode: 'warn', escapeEnv: 'BOARD_LINT', longLine: 'error', totalCeiling: 'warn', totalCeilingErrorFrom: '', verifyEvidenceShas: true },
+    // board-archive picks a dated archive part when the main archive plus the new section would pass this
+    // many bytes (keep it under pushGate.maxBlobMB). Env BOARD_ARCHIVE_SPLIT_BYTES overrides it.
+    archiveSplitBytes: 1900000,
     humanStepExpiryWeeks: 4,
   },
   // checkMode: block | warn - what the commit-time coordination check does with findings.
-  coordination: { file: 'coordination.md', archive: 'coordination-archive.md', ceiling: 1200, ceilingBytes: 131072, staleClaimDays: 7, checkMode: 'block' },
+  coordination: { file: 'coordination.md', archive: 'coordination-archive.md', ceiling: 1200, ceilingBytes: 131072, staleClaimDays: 7, checkMode: 'block',
+    // A struck-through + done note section is archived only this many days after its closing date.
+    closedNoteMinAgeDays: 3 },
   // reuseGate: block | off - the reuse-registry deny in the map guardian (the map injection stays).
   memoryBank: { dir: 'memory-bank', ceiling: 800, ceilingBytes: 65536, maxLineChars: 2048, windowDays: 14, mapBudgetBytes: 8000, pendingPhrases: ['pending', 'awaiting', 'waiting for', 'blocked'], reuseGate: 'block' },
   docs: { reports: 'reports', specs: 'specs', workingRules: 'docs/agent-working-rules.md', memoryBankGuide: 'docs/memory-bank-guide.md', memoryBankSchema: 'docs/memory-bank-schema.json', toolTraps: 'docs/tool-traps.md' },
@@ -96,7 +105,7 @@ export const DEFAULTS = {
 // secrets.mode.
 export const PROFILES = {
   minimal: {
-    board: { lint: { mode: 'off' } },
+    board: { lint: { mode: 'off', longLine: 'warn', totalCeiling: 'off' } },
     pushGate: { maxBlobMB: 10, bigBlobMode: 'warn', requireHooksPath: false, mapGate: 'off', confirm: 'off' },
     delegation: { warnAfterReads: 8, denyAfterReads: 0, warnAfterEdits: 30, denyAfterEdits: 0 },
     session: { context: { warnTokens: 600000 } },
@@ -108,7 +117,7 @@ export const PROFILES = {
   },
   standard: {},
   strict: {
-    board: { lint: { mode: 'block' } },
+    board: { lint: { mode: 'block', totalCeiling: 'error' } },
     pushGate: { maxBlobMB: 1, bigBlobMode: 'block', requireHooksPath: true, mapGate: 'block', confirm: 'ask' },
     delegation: { warnAfterReads: 3, denyAfterReads: 6, warnAfterEdits: 10, denyAfterEdits: 25 },
     session: { context: { warnTokens: 200000 } },
