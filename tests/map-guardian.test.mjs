@@ -274,3 +274,112 @@ test('reuse gate off still injects the JIT map slice', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// --- split map: <memoryBank.dir>/repoMap/<area>.md area files ---
+const addAreas = (dir, areas) => {
+  fs.mkdirSync(path.join(dir, 'memory-bank', 'repoMap'), { recursive: true });
+  for (const [name, text] of Object.entries(areas)) fs.writeFileSync(path.join(dir, 'memory-bank', 'repoMap', `${name}.md`), text);
+};
+
+test('split map: a match in an area file arrives labelled repoMap/<area>.md (line N); the TOC lists the areas', () => {
+  const dir = makeProject({
+    map: ['# Repo Map', '', '## Areas', '', '- [`repoMap/billing.md`](repoMap/billing.md) - billing', '', '## Task Starting Points', '', '| Task | File |', '|---|---|', '| a | `src/a.ts` |', '| b | `src/b.ts` |', ''].join('\n'),
+  });
+  addAreas(dir, { billing: ['# repoMap - billing', '', 'summary', '', '- src/billing/card/charge.ts - card charge', '- src/billing/card/refund.ts - refund', ''].join('\n') });
+  try {
+    const ctx = ctxOf(runHook(dir, 'src/billing/card/charge.ts'));
+    assert.match(ctx, /repoMap\/billing\.md \(line 5\)\n- src\/billing\/card\/charge\.ts/);
+    assert.match(ctx, /- repoMap\/billing\.md \(7 lines\)/);
+    assert.match(ctx, /--- ## Task Starting Points/);
+    assert.ok(Buffer.byteLength(ctx, 'utf8') <= 8000);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('no area directory: no area lines or labels in the output', () => {
+  const dir = makeProject({ map: '# Map\n\n## Section\n\n- src/a/b/c.ts - x\n' });
+  try {
+    const ctx = ctxOf(runHook(dir, 'src/a/b/c.ts'));
+    assert.doesNotMatch(ctx, /- repoMap\/[\w-]+\.md \(/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('specificity: specific area lines come BEFORE generic index lines and survive the budget trim', () => {
+  const dir = makeProject({
+    map: ['# Repo Map', '', '## Areas', '', generic('index', 45), '', '## Task Starting Points', '', '| Task | File |', '|---|---|', '| a | `src/a.ts` |', '| b | `src/b.ts` |', ''].join('\n'),
+  });
+  addAreas(dir, {
+    aaa: ['# aaa', '', generic('aaa', 50), ''].join('\n'),
+    zzz: ['# zzz', '', '- app/api/ads/google/route.ts SPECIFIC-1', '- app/api/ads/google/x.ts SPECIFIC-2', '- app/api/ads/google/y.ts SPECIFIC-3', ''].join('\n'),
+  });
+  try {
+    const ctx = ctxOf(runHook(dir, 'web/app/api/ads/google/route.ts'));
+    for (const n of ['SPECIFIC-1', 'SPECIFIC-2', 'SPECIFIC-3']) {
+      assert.ok(ctx.includes(n), `${n} must be present`);
+      assert.ok(ctx.indexOf(n) < ctx.indexOf('generic line'), `${n} must come before the first generic line`);
+    }
+    assert.ok(Buffer.byteLength(ctx, 'utf8') <= 8000);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+function generic(label, n) {
+  return Array.from({ length: n }, (_, i) => `- web/app/api generic line ${label}-${i} some longer filler description text`).join('\n');
+}
+
+test('path block share: 30 long specific lines are capped at the share (default 60%); registry summary stays', () => {
+  const dir = makeProject({
+    map: '# Repo Map\n\n## Areas\n\n- other/place.ts\n',
+    registry: { entries: [1, 2, 3].map((i) => ({ name: `Entry${i}`, canonical: [`src/shared/k${i}.ts`], use: 'short note', triggers: [] })) },
+  });
+  const pad = 'x'.repeat(260);
+  const lines = Array.from({ length: 30 }, (_, i) => `- app/api/ads/google/file${i}.ts MID-${i} ${pad}`);
+  lines.unshift(`- app/api/ads/google/route.ts TOP-SCORE ${pad}`);
+  addAreas(dir, { ads: ['# ads', '', ...lines, ''].join('\n') });
+  try {
+    const ctx = ctxOf(runHook(dir, 'app/api/ads/google/route.ts'));
+    assert.ok(Buffer.byteLength(ctx, 'utf8') <= 8000, 'total budget exceeded');
+    for (const k of ['Entry1:', 'Entry2:', 'Entry3:']) assert.ok(ctx.includes(k), `${k} registry summary must stay`);
+    assert.ok(ctx.includes('TOP-SCORE'));
+    const start = ctx.indexOf("Lines of repoMap.md matching");
+    const end = ctx.indexOf('REUSABLE PIECES');
+    assert.ok(start >= 0 && end > start);
+    const size = Buffer.byteLength(ctx.slice(start, end), 'utf8');
+    assert.ok(size <= 4800, `path block ${size} B > 4800`);
+    assert.match(ctx, /… \+\d+ lines \(budget\)/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('path block share comes from config.memoryBank.mapPathShare', () => {
+  const dir = makeProject({ map: '# Repo Map\n\n## Areas\n\n- other/place.ts\n', config: { memoryBank: { mapPathShare: 0.2 } } });
+  const pad = 'x'.repeat(260);
+  addAreas(dir, { ads: ['# ads', '', ...Array.from({ length: 30 }, (_, i) => `- app/api/ads/file${i}.ts ${pad}`), ''].join('\n') });
+  try {
+    const ctx = ctxOf(runHook(dir, 'app/api/ads/file0.ts'));
+    const start = ctx.indexOf('Lines of repoMap.md matching');
+    const size = Buffer.byteLength(ctx.slice(start), 'utf8');
+    assert.ok(size <= 1700, `path block ${size} B should honour the 20% share`);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('protected path lines over the budget: the long line is shortened, not dropped, and the cap holds', () => {
+  const dir = makeProject({ map: '# Repo Map\n\n## Areas\n\n- other/place.ts\n' });
+  const huge = `- src/svc/core/engine.ts ${'y'.repeat(9000)}`;
+  addAreas(dir, { svc: ['# svc', '', huge, ''].join('\n') });
+  try {
+    const ctx = ctxOf(runHook(dir, 'src/svc/core/engine.ts'));
+    assert.ok(Buffer.byteLength(ctx, 'utf8') <= 8000);
+    assert.ok(ctx.includes('src/svc/core/engine.ts yyy'));
+    assert.ok(ctx.includes('…'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -55,6 +55,11 @@
     "maxLineChars": 2048,
     "windowDays": 14,
     "mapBudgetBytes": 8000,
+    "$comment_mapPathShare": "mapPathShare (0-1]: the path-match block of the injected map slice takes at most this share of mapBudgetBytes, so the registry summary and the task section always get room.",
+    "mapPathShare": 0.6,
+    "$comment_repoMapBytes": "md-size-watch warns (warning only, never fails --strict) when repoMap.md exceeds repoMapIndexBytes or a repoMap/<area>.md exceeds repoMapAreaBytes; split with `node scripts/repomap-split.mjs <repo>`.",
+    "repoMapIndexBytes": 24576,
+    "repoMapAreaBytes": 36864,
     "$comment_reuseGate": "reuseGate (block | off) is set by the profile: off keeps the map injection but never denies a write.",
     "$comment_pendingPhrases": "An entry containing one of these phrases is never archived. Add the phrases of your own language; the Turkish words below are examples of that and may stay or go.",
     "pendingPhrases": [

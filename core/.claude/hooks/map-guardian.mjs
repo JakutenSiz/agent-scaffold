@@ -14,6 +14,19 @@
 //         registry entries (from the end), then the task section, then matched lines (the
 //         first few matched lines are always kept), and finally a hard byte cut.
 //       - a trimmed injection says "map trimmed, full: <path>".
+//       - SPLIT MAPS: when <memoryBank.dir>/repoMap/<area>.md files exist (see scripts/repomap-split.mjs),
+//         the match search covers the index AND every area file; the table of contents lists the index
+//         headings plus one line per area file, and the task section comes from the index. A split map is
+//         never injected whole: only the selected slice (area matches are labelled
+//         `repoMap/<area>.md (line N)`).
+//       - Matches are ranked by SPECIFICITY, not document order: a line scores the highest-scoring
+//         needle it contains (full relative path 100; an ancestor directory = its segment count; the
+//         file name 1; the bare top-level directory 0.5). So generic `src/app/` lines cannot crowd out
+//         the specific `src/app/api/ads/google` lines at the cap or in the budget trim.
+//       - The path block takes at most config.memoryBank.mapPathShare (default 0.6) of the budget, so
+//         the registry summary and the task section always get room; dropped lines are counted.
+//       - If the protected first lines still exceed the budget, long lines are shortened (never
+//         deleted); the full text stays in repoMap.md.
 //     Section matching is structural (headings, paths, tables), so it works for maps written in
 //     any language.
 // (2) REUSE-REGISTRY GATE (config.memoryBank.reuseGate: block | off; off keeps the map injection): if the content being written matches a trigger in
@@ -29,13 +42,14 @@
 // (repoMap.md / reuse-registry.json filenames are fixed), the budget from
 // config.memoryBank.mapBudgetBytes, "source file" from the matching repo's sourceExtensions.
 // Fails open (exit 0, no output) when this project has not installed the scaffold.
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { loadConfig, repoFor } from '../../scripts/lib/config.mjs';
 import { isMainModule } from '../../scripts/lib/main-module.mjs';
 
 const DEFAULT_BUDGET_BYTES = 8000;
+const DEFAULT_PATH_SHARE = 0.6; // max share of the budget for the path-match block (config.memoryBank.mapPathShare)
 const MATCH_CAP = 40; // max matched map lines
 const CORE_CAP = 70; // max lines of the task -> entry-point section
 const MATCH_MIN = 12; // matched-block lines that are never trimmed (heading lines included)
@@ -69,15 +83,21 @@ function parseHeadings(lines) {
 const PATHISH = /[\w.-]+\/[\w.-]+|\.\w{1,5}\b/;
 
 /**
- * Pure selector. Input: map text + the repo-relative edited path ('/' separated).
+ * Pure selector. Input: map text + the repo-relative edited path ('/' separated) + optional area
+ * files ([{ name, text }], from <memoryBank.dir>/repoMap/*.md).
  * Returns the pieces the hook assembles under a byte budget:
  *   { totalLines, toc, matchLines[], matchCount, coreTitle, coreLines[] }
- * matchLines holds heading lines interleaved with matched lines, in document order.
+ * matchLines is ordered by specificity score (highest first); index lines come with their heading
+ * line when the heading changes, area lines with a `repoMap/<name>.md (line N)` label line.
  */
-export function selectMapSlice(mapText, rel) {
+export function selectMapSlice(mapText, rel, areas = []) {
   const lines = String(mapText || '').split(/\r?\n/);
   const headings = parseHeadings(lines);
-  const toc = headings.map((h) => `- line ${h.lineNum}: ${h.title}`).join('\n');
+  const areaLines = areas.map((a) => String(a.text || '').split(/\r?\n/));
+  const toc = headings
+    .map((h) => `- line ${h.lineNum}: ${h.title}`)
+    .concat(areas.map((a, k) => `- repoMap/${a.name}.md (${areaLines[k].length} lines)`))
+    .join('\n');
 
   const headingForLine = new Array(lines.length).fill(-1);
   let hi = -1;
@@ -86,56 +106,58 @@ export function selectMapSlice(mapText, rel) {
     headingForLine[i] = hi;
   }
 
-  // Needles, most specific first: ancestors with >= 3 segments, then 2 segments, then the file
-  // name, then the single top-level directory ("src/") as a last resort (alone it matches too
-  // much, so it only runs after the specific tiers).
+  // Needles with a specificity score (bigger = more specific). A line's score is the best needle
+  // it contains; no needle -> not a candidate. A single-segment ancestor never matches alone
+  // (except the 0.5 top-level fallback, which loses to everything else). Maps often omit a leading
+  // wrapper directory ("app/src/x" written as "src/x"), so the wrapper-less variants are needles too.
   const parts = String(rel || '').split('/').filter(Boolean);
   const fileName = parts[parts.length - 1] || '';
   const stem = fileName.replace(/\.[^.]+$/, '');
   const dirParts = parts.slice(0, -1);
-  const tier3 = [];
-  const tier2 = [];
-  for (let i = dirParts.length; i >= 2; i--) {
-    const seg = dirParts.slice(0, i);
-    (seg.length >= 3 ? tier3 : tier2).push(seg.join('/'));
+  const needles = []; // { n, score }
+  if (parts.length) {
+    needles.push({ n: parts.join('/'), score: 100 });
+    if (dirParts.length >= 3) needles.push({ n: parts.slice(1).join('/'), score: 100 });
   }
-  // Maps often omit a leading wrapper directory (e.g. "app/src/x" written as "src/x").
-  for (let i = dirParts.length; i >= 3; i--) {
-    const seg = dirParts.slice(1, i);
-    (seg.length >= 3 ? tier3 : tier2).push(seg.join('/'));
-  }
-  const fileNeedles = [fileName];
-  if (stem.length >= 4 && stem !== fileName) fileNeedles.push(stem);
-  const tier1 = dirParts.length ? [dirParts[0] + '/'] : [];
+  for (let i = dirParts.length; i >= 2; i--) needles.push({ n: dirParts.slice(0, i).join('/'), score: i });
+  for (let i = dirParts.length; i >= 3; i--) needles.push({ n: dirParts.slice(1, i).join('/'), score: i });
+  needles.push({ n: fileName, score: 1 });
+  if (stem.length >= 4 && stem !== fileName) needles.push({ n: stem, score: 1 });
+  if (dirParts.length) needles.push({ n: dirParts[0] + '/', score: 0.5 });
 
-  const matchedIdx = [];
-  const seen = new Set();
-  const scan = (needles) => {
-    const ns = needles.filter(Boolean);
-    if (!ns.length) return;
-    for (let i = 0; i < lines.length && matchedIdx.length < MATCH_CAP; i++) {
-      if (seen.has(i) || headings.some((h) => h.lineIdx === i)) continue;
-      if (ns.some((n) => lines[i].includes(n))) {
-        matchedIdx.push(i);
-        seen.add(i);
-      }
-    }
+  const scoreOf = (line) => {
+    let best = 0;
+    for (const { n, score } of needles) if (n && score > best && line.includes(n)) best = score;
+    return best;
   };
-  scan(tier3);
-  scan(tier2);
-  scan(fileNeedles);
-  scan(tier1);
-  matchedIdx.sort((a, b) => a - b);
+
+  // source 0 = the index, k+1 = area file k
+  const sources = [lines, ...areaLines];
+  const candidates = [];
+  sources.forEach((srcLines, source) => {
+    srcLines.forEach((line, idx) => {
+      if (source === 0 && headings.some((h) => h.lineIdx === idx)) return;
+      const score = scoreOf(line);
+      if (score > 0) candidates.push({ score, source, idx });
+    });
+  });
+  candidates.sort((x, y) => y.score - x.score || x.source - y.source || x.idx - y.idx);
+  const picked = candidates.slice(0, MATCH_CAP);
 
   const matchLines = [];
   let lastHeading = -2;
-  for (const idx of matchedIdx) {
-    const h = headingForLine[idx];
-    if (h !== lastHeading) {
-      if (h >= 0) matchLines.push(`${headings[h].title} (line ${headings[h].lineNum})`);
-      lastHeading = h;
+  for (const { source, idx } of picked) {
+    if (source === 0) {
+      const h = headingForLine[idx];
+      if (h !== lastHeading) {
+        if (h >= 0) matchLines.push(`${headings[h].title} (line ${headings[h].lineNum})`);
+        lastHeading = h;
+      }
+      matchLines.push(lines[idx]);
+    } else {
+      matchLines.push(`repoMap/${areas[source - 1].name}.md (line ${idx + 1})`);
+      matchLines.push(areaLines[source - 1][idx]);
     }
-    matchLines.push(lines[idx]);
   }
 
   // Core: the first section holding a table with >= 2 rows that mention a path or file name —
@@ -160,7 +182,7 @@ export function selectMapSlice(mapText, rel) {
     }
   }
 
-  return { totalLines: lines.length, toc, matchLines, matchCount: matchedIdx.length, coreTitle, coreLines };
+  return { totalLines: lines.length, toc, matchLines, matchCount: picked.length, coreTitle, coreLines };
 }
 
 function registryLines(registry) {
@@ -172,9 +194,9 @@ function registryLines(registry) {
 
 /**
  * Pure builder of the injected context. Never exceeds `budget` bytes.
- * opts: { mapText, rel, repoName, mapPath, registry, mbDir, budget }
+ * opts: { mapText, rel, repoName, mapPath, registry, mbDir, budget, areas, pathShare }
  */
-export function buildContext({ mapText, rel, repoName, mapPath, registry, mbDir = 'memory-bank', budget = DEFAULT_BUDGET_BYTES }) {
+export function buildContext({ mapText, rel, repoName, mapPath, registry, mbDir = 'memory-bank', budget = DEFAULT_BUDGET_BYTES, areas = [], pathShare = DEFAULT_PATH_SHARE }) {
   const total = registryLines(registry);
   const regTitle = `\n\nREUSABLE PIECES (${mbDir}/reuse-registry.json) — use these before writing a new one:\n`;
   const regText = (kept) => {
@@ -186,33 +208,47 @@ export function buildContext({ mapText, rel, repoName, mapPath, registry, mbDir 
     'Rules: record any new source file in repoMap.md (the push gate rejects a push whose new files cannot be found ' +
     'there); before writing a shared piece (component/helper), check the reuse registry.';
 
-  // 1) The whole map fits: inject it as is.
+  // 1) The whole map fits: inject it as is (a split map is never injected whole).
   const wholeHead =
     `[map-guardian] This is your FIRST edit in '${repoName}' this session. Below is that repo's ${mbDir}/repoMap.md — ` +
     `check here first for "does a file/piece for this already exist". ${rules}`;
   const whole = wholeHead + regText(total) + '\n\n--- repoMap.md ---\n' + mapText;
-  if (byteLen(whole) <= budget) return whole;
+  if (!areas.length && byteLen(whole) <= budget) return whole;
 
   // 2) Selective slice under the budget.
-  const sel = selectMapSlice(mapText, rel);
+  const sel = selectMapSlice(mapText, rel, areas);
   const head =
     `[map-guardian] This is your FIRST edit in '${repoName}' this session. Below is NOT the whole repoMap.md but the ` +
     `part selected for \`${rel}\` — map trimmed, full: ${mapPath} (${sel.totalLines} lines). ${rules}`;
   const tocBlock = '\n\n--- Table of contents (repoMap.md headings) ---\n' + sel.toc;
   let matchLines = sel.matchLines.slice();
+  let shareDropped = 0;
   const matchBlock = () =>
     matchLines.length
-      ? `\n\n--- Lines of repoMap.md matching '${rel}' ---\n` + matchLines.join('\n')
+      ? `\n\n--- Lines of repoMap.md matching '${rel}' ---\n` + matchLines.join('\n') + (shareDropped ? `\n… +${shareDropped} lines (budget)` : '')
       : `\n\n--- No line of repoMap.md matches '${rel}' directly ---`;
   let coreLines = sel.coreLines.slice();
   const coreBlock = () => (coreLines.length ? `\n\n--- ${sel.coreTitle} ---\n` + coreLines.join('\n') : '');
   let regKept = total.slice();
+
+  // The path block takes at most `pathShare` of the budget: the lowest-scoring (last) lines go first,
+  // so the registry summary and the task section always find room.
+  const pathCap = Math.floor(budget * pathShare);
+  while (matchLines.length > 2 && byteLen(matchBlock()) > pathCap) {
+    matchLines = matchLines.slice(0, -1);
+    shareDropped++;
+  }
 
   const size = () => byteLen(head + tocBlock + matchBlock() + coreBlock() + regText(regKept));
   while (size() > budget && regKept.length) regKept = regKept.slice(0, -1);
   while (size() > budget && coreLines.length > 1) coreLines = coreLines.slice(0, -1);
   if (size() > budget) coreLines = [];
   while (size() > budget && matchLines.length > MATCH_MIN) matchLines = matchLines.slice(0, -1);
+  // The protected first MATCH_MIN lines can still exceed the budget alone (one huge map line). Lines
+  // are never deleted here: long ones are shortened step by step (full text stays in repoMap.md).
+  for (let limit = 600; size() > budget && limit >= 150; limit -= 150) {
+    matchLines = matchLines.map((l) => (l.length > limit ? l.slice(0, limit - 1).trimEnd() + '…' : l));
+  }
 
   // Last resort (a huge table of contents): hard byte cut, so the cap is a guarantee.
   return cutToBytes(head + tocBlock + matchBlock() + coreBlock() + regText(regKept), budget);
@@ -236,6 +272,8 @@ function main() {
 
   const MB_DIR = config.memoryBank.dir;
   const budget = Number(config.memoryBank?.mapBudgetBytes) > 0 ? Number(config.memoryBank.mapBudgetBytes) : DEFAULT_BUDGET_BYTES;
+  const share = Number(config.memoryBank?.mapPathShare);
+  const pathShare = share > 0 && share <= 1 ? share : DEFAULT_PATH_SHARE;
 
   // Repo root = nearest ancestor dir containing <memoryBankDir>/repoMap.md.
   let repoRoot = '';
@@ -322,6 +360,16 @@ function main() {
     try {
       mapText = readFileSync(path.join(repoRoot, MB_DIR, 'repoMap.md'), 'utf8');
     } catch {}
+    // Split map: <memoryBank.dir>/repoMap/*.md area files (name order). No directory -> single-file behaviour.
+    const areas = [];
+    try {
+      const areaDir = path.join(repoRoot, MB_DIR, 'repoMap');
+      for (const f of readdirSync(areaDir).filter((x) => x.endsWith('.md')).sort()) {
+        try {
+          areas.push({ name: f.slice(0, -3), text: readFileSync(path.join(areaDir, f), 'utf8') });
+        } catch {}
+      }
+    } catch {}
     output({
       additionalContext: buildContext({
         mapText,
@@ -331,6 +379,8 @@ function main() {
         registry,
         mbDir: MB_DIR,
         budget,
+        areas,
+        pathShare,
       }),
     });
   }
