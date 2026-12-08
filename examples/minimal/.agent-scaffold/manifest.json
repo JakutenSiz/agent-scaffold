@@ -231,7 +231,7 @@
       "class": "engine"
     },
     "scripts/delegation-share.mjs": {
-      "sha256": "79422d15676d6e4075589136e520a82d8cc01ab4447a68f2ad6ab3f928dd7913",
+      "sha256": "91b0b65b79d01175bbc3241bfd1be8331e4143b25f1cbde374f0f0255868e052",
       "class": "engine"
     },
     "scripts/done-gate.mjs": {
@@ -271,7 +271,7 @@
       "class": "engine"
     },
     "scripts/lib/config.mjs": {
-      "sha256": "0831542575de1953608393a1a002f08a802ce1dec045affec620103ca10e128a",
+      "sha256": "789d4ea09d78d33bd9291cb1646dffb9f36cb780e238c225866f601b575a9727",
       "class": "engine"
     },
     "scripts/lib/coordination-table.mjs": {
@@ -290,6 +290,10 @@
       "sha256": "a5037ea5b892c5efe9e6a54c3deab217a213416e88b0e6eacac962e01b7d027f",
       "class": "engine"
     },
+    "scripts/lib/transcript-roots.mjs": {
+      "sha256": "c6597d8e2158997608978ea59a323932ef6dec4296a5277567742d37a1632444",
+      "class": "engine"
+    },
     "scripts/lib/worktree-check.mjs": {
       "sha256": "7c2b496caabc0652c5043fcf6a2530064bc9cd4e095f690eaec00613c3079ee2",
       "class": "engine"
@@ -303,7 +307,7 @@
       "class": "engine"
     },
     "scripts/memory-bank-archive.mjs": {
-      "sha256": "5a04328c1369b45eba463101ac8118c434fe5e82d06210d624c39aba53032a9c",
+      "sha256": "8f5bf29aa8e88af4d2367f8acfb4c91a2874c1a14ad497f9a18db64bd250c9b3",
       "class": "engine"
     },
     "scripts/memory-bank-check.mjs": {

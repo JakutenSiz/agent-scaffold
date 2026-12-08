@@ -123,3 +123,35 @@ test('CLI: --help prints usage and mentions Claude Code', () => {
   assert.match(r.stdout, /Claude Code only/);
   assert.match(r.stdout, /--target/);
 });
+
+test('transcriptRoots: CLAUDE_CONFIG_DIR/projects first, then ~/.claude/projects; only existing, deduplicated', async () => {
+  const { transcriptRoots } = await import('../core/scripts/lib/transcript-roots.mjs');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'delegshare-roots-'));
+  try {
+    const home = path.join(tmp, 'home');
+    const prof = path.join(tmp, 'profile');
+    fs.mkdirSync(path.join(home, '.claude', 'projects'), { recursive: true });
+    fs.mkdirSync(path.join(prof, 'projects'), { recursive: true });
+    assert.deepEqual(transcriptRoots({ CLAUDE_CONFIG_DIR: prof }, home), [path.join(prof, 'projects'), path.join(home, '.claude', 'projects')]);
+    assert.deepEqual(transcriptRoots({}, home), [path.join(home, '.claude', 'projects')]);
+    assert.deepEqual(transcriptRoots({ CLAUDE_CONFIG_DIR: path.join(home, '.claude') }, home), [path.join(home, '.claude', 'projects')]);
+    assert.deepEqual(transcriptRoots({ CLAUDE_CONFIG_DIR: path.join(tmp, 'nope') }, home), [path.join(home, '.claude', 'projects')]);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('scanDir: accepts a list of directories and sums them', () => {
+  const a = fs.mkdtempSync(path.join(os.tmpdir(), 'delegshare-a-'));
+  const b = fs.mkdtempSync(path.join(os.tmpdir(), 'delegshare-b-'));
+  try {
+    fs.writeFileSync(path.join(a, 's1.jsonl'), row({ tools: [{ name: 'Read' }] }));
+    fs.writeFileSync(path.join(b, 's2.jsonl'), row({ tools: [{ name: 'Read' }, { name: 'Edit' }] }));
+    const s = scanDir([a, b], 14);
+    assert.equal(s.sessionCount, 2);
+    assert.equal(s.main.tools, 3);
+  } finally {
+    fs.rmSync(a, { recursive: true, force: true });
+    fs.rmSync(b, { recursive: true, force: true });
+  }
+});
