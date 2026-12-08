@@ -13,6 +13,11 @@
  *   - claim rows whose State cell starts with `✅` (whole row incl. continuation lines, under a
  *     dated heading at the top of the archive);
  *   - note sections whose heading starts with `## ✅` (closed notes);
+ *   - note sections whose heading is a struck-through title followed by a done mark and a closing date,
+ *     e.g. `## ~~PENDING APPROVAL~~ ✅ APPROVED 2026-12-04 (owner)`, once the closing date is at least
+ *     config.coordination.closedNoteMinAgeDays (default 3) days old, and neither the text after the
+ *     strike nor the body carries an open marker (⏳, PENDING, AWAITING, IN PROGRESS, BLOCKED).
+ *     A heading with `✅` but no strike is NOT moved: there the mark may mean "decided, still valid";
  *   - notes whose heading carries `[expires: YYYY-MM-DD]` in the past, `###` notes under
  *     `## Handed-over work` with such a tag, and bullets under `## Open messages` carrying one (appended to a dated "Archived notes" section at
  *     the end of the archive; `##` headings are demoted to `###`).
@@ -51,6 +56,9 @@ import { readTable, parseClaim } from './lib/coordination-table.mjs';
 
 const STRUCTURAL_HEADINGS = ['## Protocol', '## Active claims', '## Open messages', '## Handed-over work', '## Closed'];
 const CLOSED_HEADING_RE = /^## ✅/;
+const STRUCK_DONE_RE = /^## ~~[^~]+~~\s*✅/u;
+const STRUCK_PREFIX_RE = /^## ~~[^~]+~~/u;
+const OPEN_MARKER_RE = /⏳|PENDING|AWAITING|IN PROGRESS|BLOCKED/iu;
 const EXPIRES_RE = /\[expires:\s*(\d{4})-(\d{2})-(\d{2})\]/;
 const DAY_MS = 86400000;
 
@@ -68,6 +76,25 @@ export function parseIso(s) {
 
 export function formatIso(d) {
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+}
+
+/**
+ * True for `## ~~title~~ ✅ ... <YYYY-MM-DD> ...` sections that are closed for good: the first ISO date after the
+ * strike (the closing date) is at least `minAgeDays` old (fresh decisions stay visible to other sessions) and no
+ * open marker appears after the strike or in the body.
+ */
+export function closedByStrike(heading, body, today, minAgeDays = 3) {
+  if (!STRUCK_DONE_RE.test(heading)) return false;
+  const after = heading.replace(STRUCK_PREFIX_RE, '');
+  const closed = parseIso(after);
+  if (!closed) return false;
+  if (OPEN_MARKER_RE.test(after) || OPEN_MARKER_RE.test(body)) return false;
+  return Math.floor((today - closed) / DAY_MS) >= minAgeDays;
+}
+
+/** Raw byte total of the movable note blocks (expired + closed). */
+export function noteBytes(a) {
+  return [...a.closedNotes, ...a.expired].reduce((t, n) => t + Buffer.byteLength(a.lines.slice(n.start, n.end).join('\n') + '\n'), 0);
 }
 
 /** Heading indexes of `## ` lines outside code fences. */
@@ -139,7 +166,7 @@ function findMessageBullets(lines) {
  *   expired      [{ start, end, heading, expires, kind: 'section'|'bullet'|'note' }]
  *   staleClaims  [{ session, itemCode, ageDays }]
  */
-export function analyze(text, today, staleClaimDays = 7) {
+export function analyze(text, today, staleClaimDays = 7, closedNoteMinAgeDays = 3) {
   const lines = text.split('\n');
   const rows = readTable(lines).rows.map((r) => ({ ...r, claim: parseClaim(r) }));
   const closedRows = rows.filter((r) => r.claim.closed).map((r) => ({ start: r.start, end: r.end, claim: r.claim }));
@@ -162,7 +189,7 @@ export function analyze(text, today, staleClaimDays = 7) {
     return d < today ? `${m[1]}-${m[2]}-${m[3]}` : null;
   };
   for (const n of findNoteSections(lines)) {
-    if (CLOSED_HEADING_RE.test(n.heading)) { closedNotes.push({ start: n.start, end: n.end, heading: n.heading }); continue; }
+    if (CLOSED_HEADING_RE.test(n.heading) || closedByStrike(n.heading, lines.slice(n.start + 1, n.end).join('\n'), today, closedNoteMinAgeDays)) { closedNotes.push({ start: n.start, end: n.end, heading: n.heading }); continue; }
     const e = expiry(n.heading);
     if (e) expired.push({ ...n, expires: e, kind: 'section' });
   }
@@ -243,9 +270,9 @@ export function buildArchive(sourceText, archiveText, analysis, today) {
  * Reads, computes, re-reads, writes. `read` is injectable so a test can model a peer editing the
  * file between the first read and the write. Returns { code, message }.
  */
-export function writeArchive({ file, archiveFile, today, staleDays = 7, read = (f) => fs.readFileSync(f, 'utf8') }) {
+export function writeArchive({ file, archiveFile, today, staleDays = 7, closedNoteMinAgeDays = 3, read = (f) => fs.readFileSync(f, 'utf8') }) {
   const text = read(file);
-  const a = analyze(text, today, staleDays);
+  const a = analyze(text, today, staleDays, closedNoteMinAgeDays);
   const movable = a.closedRows.length + a.closedNotes.length + a.expired.length;
   if (movable === 0) return { code: 0, message: 'coordination: nothing to move.' };
   const archiveText = fs.existsSync(archiveFile) ? read(archiveFile) : '# Agent Coordination -- Archive\n';
@@ -277,6 +304,7 @@ function main() {
   const file = path.resolve(value('--file') || path.join(root, coord.file || 'coordination.md'));
   const archiveFile = path.resolve(value('--archive') || path.join(root, coord.archive || 'coordination-archive.md'));
   const staleDays = coord.staleClaimDays ?? 7;
+  const minAge = coord.closedNoteMinAgeDays ?? 3;
   const today = value('--today') ? parseIso(value('--today')) : todayUtc();
   const quiet = flag('--line') || flag('--check');
 
@@ -285,7 +313,7 @@ function main() {
     return 0;
   }
   const text = fs.readFileSync(file, 'utf8');
-  const a = analyze(text, today, staleDays);
+  const a = analyze(text, today, staleDays, minAge);
   const movable = a.closedRows.length + a.closedNotes.length + a.expired.length;
 
   if (flag('--json')) {
@@ -293,6 +321,7 @@ function main() {
       closedRows: a.closedRows.map((r) => ({ session: r.claim.session, itemCode: r.claim.itemCode, state: r.claim.state.slice(0, 80) })),
       closedNotes: a.closedNotes.map((n) => n.heading),
       expired: a.expired.map((e) => ({ heading: e.heading.slice(0, 100), expires: e.expires, kind: e.kind })),
+      noteBlocks: { count: a.closedNotes.length + a.expired.length, bytes: noteBytes(a) },
       staleClaims: a.staleClaims,
     }, null, 2));
     return 0;
@@ -321,7 +350,7 @@ function main() {
   }
 
   if (flag('--write')) {
-    const r = writeArchive({ file, archiveFile, today, staleDays });
+    const r = writeArchive({ file, archiveFile, today, staleDays, closedNoteMinAgeDays: minAge });
     (r.code === 0 ? console.log : console.error)(r.message);
     return r.code;
   }
@@ -332,6 +361,12 @@ function main() {
   for (const n of a.closedNotes) console.log(`  closed note: ${n.heading.slice(0, 80)}`);
   for (const e of a.expired) console.log(`  expired note [expires ${e.expires}]: ${e.heading.slice(0, 80)}`);
   for (const s of a.staleClaims) console.log(`  stale claim: ${s.session} ${s.itemCode} (${s.ageDays} days, no refresh)`);
+  const noteCount = a.closedNotes.length + a.expired.length;
+  if (noteCount) {
+    const total = Buffer.byteLength(text);
+    const bytes = noteBytes(a);
+    console.log(`  movable note blocks: ${noteCount} (${bytes} B) -- file ${total} B -> about ${total - bytes} B`);
+  }
   if (movable) console.log('  to apply: node scripts/coordination-archive.mjs --write');
   return 0;
 }

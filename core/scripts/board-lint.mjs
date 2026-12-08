@@ -38,6 +38,15 @@
  *   L7 warn   a done item that still carries a warning mark or a "do not touch" note
  *   L8 warn   Human step field without a human tag, or Remaining starting with a human tag
  *             while no Human step field exists (the human queue reads only that field)
+ *   L11 error an ADDED or CHANGED line is longer than config.board.maxLineChars BYTES (default 4096); a long
+ *             line that already existed and is untouched is exempt (ratchet). Severity: board.lint.longLine
+ *   L12 tiered the board exceeds config.board.ceilingBytes AND this commit grows it (a shrinking or equal commit
+ *             always passes). Severity: board.lint.totalCeiling (off | warn | error); with warn, it turns into
+ *             error from board.lint.totalCeilingErrorFrom (ISO date, inclusive) on
+ *   L6 (sha)  warn   a done item whose Last evidence carries a backticked 7-40 hex token (at least one a-f, so a
+ *             date is not a sha; `a..b` ranges are not shas) found in none of config.repos: the sha is probably
+ *             invented or belongs to another repo. Checked only for items that turn done or whose Last evidence
+ *             changed in this commit; unreachable repos are skipped; board.lint.verifyEvidenceShas=false disables
  *
  * If it stops a commit: (1) a side sentence that merely mentions a done word gets
  * `(side note)`; (2) a struck-through `~~[TAG] step~~` closes a sub-step without a heading
@@ -47,7 +56,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadConfig } from './lib/config.mjs';
+import { DEFAULTS, loadConfig } from './lib/config.mjs';
 import { isMainModule } from './lib/main-module.mjs';
 import { boardFormat, parseItems, duplicateKeys, stripStruck } from './lib/board-format.mjs';
 
@@ -60,9 +69,56 @@ const SIDE_NOTE = /\(side note\)|side note:/i;
 // 7+ hex chars with at least one digit and one letter | URL | release | deploy ok
 const EVIDENCE = /\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b|http|release|deploy ok/i;
 const LEFTOVER = /⚠️|do not touch|don't touch/i;
+const BACKTICK_SHA = /`([0-9a-f]{7,40})`/g;
+
+const pad2 = (n) => String(n).padStart(2, '0');
+const localToday = () => { const n = new Date(); return `${n.getFullYear()}-${pad2(n.getMonth() + 1)}-${pad2(n.getDate())}`; };
+
+/** Backticked sha-like tokens in the Last evidence field (the label line and its continuation lines). */
+export function evidenceShas(body, fmt) {
+  const out = [];
+  let inside = false;
+  for (const l of body) {
+    if (fmt.re.lastEvidence.test(l)) inside = true;
+    else if (LABELED.test(l)) inside = false;
+    if (!inside) continue;
+    for (const m of l.matchAll(BACKTICK_SHA)) if (/[a-f]/.test(m[1]) && !out.includes(m[1])) out.push(m[1]);
+  }
+  return out;
+}
+
+function repoReachable(dir) {
+  try { execFileSync('git', ['-C', dir, 'rev-parse', '--git-dir'], { stdio: 'ignore' }); return true; } catch { return false; }
+}
+function shaExists(sha, dir) {
+  try { execFileSync('git', ['-C', dir, 'cat-file', '-e', `${sha}^{commit}`], { stdio: 'ignore' }); return true; } catch { return false; }
+}
+
+/** Builds lintBoard's options from a loaded config. `today` is ISO (tests inject it). */
+export function lintOptions(config, root, today = localToday()) {
+  const board = config.board ?? {};
+  const lint = board.lint ?? {};
+  const verify = lint.verifyEvidenceShas ?? DEFAULTS.board.lint.verifyEvidenceShas;
+  return {
+    lineBytes: board.maxLineChars ?? DEFAULTS.board.maxLineChars,
+    totalBytes: board.ceilingBytes ?? DEFAULTS.board.ceilingBytes,
+    longLine: lint.longLine ?? DEFAULTS.board.lint.longLine,
+    totalCeiling: lint.totalCeiling ?? DEFAULTS.board.lint.totalCeiling,
+    totalCeilingErrorFrom: lint.totalCeilingErrorFrom ?? '',
+    today,
+    repos: verify ? (config.repos ?? DEFAULTS.repos).map((r) => path.resolve(root, r.path || '.')) : [],
+  };
+}
 
 /** @returns {{rule:string, code:string, message:string, severity:'error'|'warn'}[]} */
-export function lintBoard(oldText, newText, fmt) {
+export function lintBoard(oldText, newText, fmt, options = {}) {
+  const opt = {
+    lineBytes: DEFAULTS.board.maxLineChars, totalBytes: DEFAULTS.board.ceilingBytes,
+    longLine: DEFAULTS.board.lint.longLine, totalCeiling: DEFAULTS.board.lint.totalCeiling, totalCeilingErrorFrom: '',
+    repos: [], ...options,
+  };
+  let reachable = null; // lazy: only when a sha has to be verified
+  const repos = () => (reachable ??= opt.repos.filter(repoReachable));
   const oldItems = new Map(parseItems(oldText, fmt).map((it) => [it.key, it]));
   const newAll = parseItems(newText, fmt);
   const findings = [];
@@ -71,6 +127,33 @@ export function lintBoard(oldText, newText, fmt) {
 
   for (const key of duplicateKeys(newAll)) {
     add('L3', key, 'the same item code heads more than one `###` item - update the existing item instead of opening a twin', 'error');
+  }
+
+  // L11: added/changed lines (multiset difference against the old text) over the byte limit.
+  if (opt.longLine !== 'off') {
+    const seen = new Map();
+    for (const l of oldText.split('\n')) seen.set(l, (seen.get(l) ?? 0) + 1);
+    let code = '';
+    for (const [i, l] of newText.split('\n').entries()) {
+      if (/^### /.test(l)) code = parseItems(l + '\n', fmt)[0]?.code ?? '';
+      const n = seen.get(l) ?? 0;
+      if (n > 0) { seen.set(l, n - 1); continue; } // untouched line
+      const bytes = Buffer.byteLength(l);
+      if (bytes > opt.lineBytes) add('L11', code || `line ${i + 1}`, `added/changed line is ${bytes} B > ${opt.lineBytes} B - move the detail to the archive / a Full history pointer`, opt.longLine === 'warn' ? 'warn' : 'error');
+    }
+  }
+
+  // L12: total byte ceiling, only for a commit that grows the board.
+  if (opt.totalCeiling !== 'off') {
+    const before = Buffer.byteLength(oldText);
+    const after = Buffer.byteLength(newText);
+    if (after > opt.totalBytes && after > before) {
+      const from = opt.totalCeilingErrorFrom;
+      const today = opt.today ?? localToday();
+      const error = opt.totalCeiling === 'error' || (from && today >= from);
+      const note = !error && from ? ` [error from ${from}]` : '';
+      add('L12', 'board', `board is ${after} B > ${opt.totalBytes} B ceiling and this commit grows it (${before} -> ${after}) - archive closed items first: node scripts/board-archive.mjs --write${note}`, error ? 'error' : 'warn');
+    }
   }
 
   const remainingLine = (it) => it.body.find((l) => fmt.re.remaining.test(l)) ?? '';
@@ -115,6 +198,12 @@ export function lintBoard(oldText, newText, fmt) {
     if (it.status === done) {
       const evidence = it.body.find((l) => fmt.re.lastEvidence.test(l));
       if (!evidence || !EVIDENCE.test(evidence)) add('L6', it.code, 'done item: Last evidence is missing or has no sha / URL / release / deploy ok', 'warn');
+      const evidenceChanged = !old || old.status !== done || evidenceLines(old.body, fmt) !== evidenceLines(it.body, fmt);
+      if (evidenceChanged && opt.repos.length) {
+        for (const sha of evidenceShas(it.body, fmt)) {
+          if (repos().length && !repos().some((d) => shaExists(sha, d))) add('L6', it.code, `Last evidence sha \`${sha}\` was found in none of the configured repos (invented, or belongs to another repo)`, 'warn');
+        }
+      }
       if (it.body.some((l) => LEFTOVER.test(l))) add('L7', it.code, 'done item still carries a warning mark or "do not touch" note - clean it up', 'warn');
     }
 
@@ -127,6 +216,8 @@ export function lintBoard(oldText, newText, fmt) {
   }
   return findings;
 }
+
+const evidenceLines = (body, fmt) => body.filter((l) => fmt.re.lastEvidence.test(l)).join('\n');
 
 /**
  * Codes of items that were closed in this edit: open -> done, or added directly as done.
@@ -186,7 +277,7 @@ function main() {
     return 2;
   }
 
-  const findings = lintBoard(oldText, newText, boardFormat(config));
+  const findings = lintBoard(oldText, newText, boardFormat(config), lintOptions(config, root));
   const errors = findings.filter((f) => f.severity === 'error').length;
   const warnings = findings.length - errors;
   if (argv.includes('--json')) console.log(JSON.stringify(findings, null, 2));

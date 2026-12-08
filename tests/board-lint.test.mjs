@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { boardFormat } from '../core/scripts/lib/board-format.mjs';
-import { lintBoard, resolveMode, doneTransitions } from '../core/scripts/board-lint.mjs';
+import { lintBoard, lintOptions, resolveMode, doneTransitions } from '../core/scripts/board-lint.mjs';
 import { scrubGitEnv } from '../core/scripts/lib/worktree-check.mjs';
 
 const fmt = boardFormat({});
@@ -142,4 +142,81 @@ test('doneTransitions: done -> done is not a transition; live does not count', (
 
 test('doneTransitions: a done item moved out of the board (archived) is not a transition', () => {
   assert.deepEqual(doneTransitions(board(itemAs('✅'), itemAs('🔴', '0102-b')), board(itemAs('🔴', '0102-b')), fmt), []);
+});
+
+// ---- L11 / L12 (size ratchet) ----
+const long = (n) => '**Note:** ' + 'x'.repeat(n);
+
+test('L11: an added or changed line over the byte limit is an error; an untouched old long line is exempt', () => {
+  const oldLong = open + '\n' + long(5000);
+  const f = lintBoard('', board(oldLong), fmt, { lineBytes: 4096 });
+  assert.ok(f.some((x) => x.rule === 'L11' && x.severity === 'error' && x.code === '0101-a'));
+  // ratchet: the same long line in the old text is not flagged again
+  assert.ok(!lintBoard(board(oldLong), board(oldLong + '\n**Trap:** small'), fmt, { lineBytes: 4096 }).some((x) => x.rule === 'L11'));
+  // a changed long line is flagged
+  assert.ok(lintBoard(board(oldLong), board(open + '\n' + long(5001)), fmt, { lineBytes: 4096 }).some((x) => x.rule === 'L11'));
+});
+
+test('L11 counts bytes, not characters; longLine=off disables, warn downgrades', () => {
+  const wide = open + '\n**Note:** ' + 'ü'.repeat(2100); // 2100 chars, 4200 B
+  assert.ok(lintBoard('', board(wide), fmt, { lineBytes: 4096 }).some((x) => x.rule === 'L11'));
+  assert.ok(!lintBoard('', board(wide), fmt, { lineBytes: 4096, longLine: 'off' }).some((x) => x.rule === 'L11'));
+  assert.equal(lintBoard('', board(wide), fmt, { lineBytes: 4096, longLine: 'warn' }).find((x) => x.rule === 'L11').severity, 'warn');
+});
+
+test('L12: board over the total ceiling is flagged only when the commit grows it', () => {
+  const small = board(open);
+  const grown = board(open, open.replace('0101-a', '0102-b'));
+  const o = { totalBytes: Buffer.byteLength(small) + 10, totalCeiling: 'warn' };
+  const g = lintBoard(small, grown, fmt, o).find((x) => x.rule === 'L12');
+  assert.ok(g && g.severity === 'warn');
+  assert.ok(!lintBoard(grown, small, fmt, o).some((x) => x.rule === 'L12')); // shrinking passes
+  assert.ok(!lintBoard(grown, grown, fmt, o).some((x) => x.rule === 'L12')); // equal passes
+  assert.ok(!lintBoard(small, grown, fmt, { ...o, totalCeiling: 'off' }).some((x) => x.rule === 'L12'));
+  assert.equal(lintBoard(small, grown, fmt, { ...o, totalCeiling: 'error' }).find((x) => x.rule === 'L12').severity, 'error');
+});
+
+test('L12: warn turns into error from totalCeilingErrorFrom (inclusive)', () => {
+  const small = board(open);
+  const grown = board(open, open.replace('0101-a', '0102-b'));
+  const o = { totalBytes: Buffer.byteLength(small) + 10, totalCeiling: 'warn', totalCeilingErrorFrom: '2026-12-22' };
+  const sev = (today) => lintBoard(small, grown, fmt, { ...o, today }).find((x) => x.rule === 'L12').severity;
+  assert.equal(sev('2026-12-21'), 'warn');
+  assert.equal(sev('2026-12-22'), 'error');
+  assert.match(lintBoard(small, grown, fmt, { ...o, today: '2026-12-21' }).find((x) => x.rule === 'L12').message, /2026-12-22/);
+});
+
+test('lintOptions reads ceilings and lint keys from the config', () => {
+  const o = lintOptions({ board: { maxLineChars: 100, ceilingBytes: 200, lint: { longLine: 'warn', totalCeiling: 'error', totalCeilingErrorFrom: '2027-01-01', verifyEvidenceShas: false } } }, '/r', '2026-12-01');
+  assert.deepEqual([o.lineBytes, o.totalBytes, o.longLine, o.totalCeiling, o.totalCeilingErrorFrom, o.today, o.repos], [100, 200, 'warn', 'error', '2027-01-01', '2026-12-01', []]);
+  const d = lintOptions({ repos: [{ path: '.' }, { path: 'sub' }] }, '/r', '2026-12-01');
+  assert.deepEqual(d.repos, ['/r', path.resolve('/r', 'sub')]);
+});
+
+// ---- L6: the sha in Last evidence must exist in a configured repo ----
+function shaRepo() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-sha-'));
+  const env = scrubGitEnv({ ...process.env });
+  const git = (...a) => spawnSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=t', ...a], { cwd: dir, encoding: 'utf8', env });
+  git('init', '-q');
+  fs.writeFileSync(path.join(dir, 'f'), 'x');
+  git('add', '-A'); git('commit', '-q', '-m', 'init');
+  return { dir, sha: git('rev-parse', '--short=9', 'HEAD').stdout.trim() };
+}
+const doneWith = (ev) => `### 0101-a ✅ [DEV] x\n**Remaining:** none\n**Last evidence:** ${ev}`;
+
+test('L6 sha check: unknown backticked sha warns, known sha and ranges pass, unreachable repos are skipped', () => {
+  const { dir, sha } = shaRepo();
+  try {
+    const o = { repos: [dir] };
+    const l6 = (ev, old = '', opts = o) => lintBoard(old, board(doneWith(ev)), fmt, opts).filter((x) => x.rule === 'L6' && /none of the configured/.test(x.message));
+    assert.equal(l6('2026-01-01 `deadbee` shipped').length, 1);
+    assert.equal(l6(`2026-01-01 \`${sha}\` shipped`).length, 0);
+    assert.equal(l6('2026-01-01 `abc1234..deadbee` range').length, 0);
+    assert.equal(l6('2026-01-01 `20260101` date').length, 0); // digits only: not a sha
+    assert.equal(l6('2026-01-01 `deadbee` shipped', '', { repos: [path.join(dir, 'missing')] }).length, 0);
+    assert.equal(l6('2026-01-01 `deadbee` shipped', '', { repos: [] }).length, 0);
+    // unchanged evidence on an already-done item is not re-checked
+    assert.equal(l6('2026-01-01 `deadbee` shipped', board(doneWith('2026-01-01 `deadbee` shipped'))).length, 0);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

@@ -72,6 +72,8 @@ const NEW_KEYS = [
   'profile', 'secrets', 'doneGate', 'handoff',
   'git.hygiene.equivalentMerge',
   'memoryBank.reuseGate', 'pushGate.mapGate', 'pushGate.confirm', 'coordination.checkMode',
+  'board.lint.longLine', 'board.lint.totalCeiling', 'board.lint.totalCeilingErrorFrom', 'board.lint.verifyEvidenceShas',
+  'board.archiveSplitBytes', 'coordination.closedNoteMinAgeDays',
 ];
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -100,6 +102,8 @@ const resolved = (config) => {
 // Profile table from the spec: [dotted key, minimal, standard, strict].
 const TABLE = [
   ['board.lint.mode', 'off', 'warn', 'block'],
+  ['board.lint.longLine', 'warn', 'error', 'error'],
+  ['board.lint.totalCeiling', 'off', 'warn', 'error'],
   ['pushGate.bigBlobMode', 'warn', 'warn', 'block'],
   ['pushGate.maxBlobMB', 10, 2, 1],
   ['delegation.denyAfterReads', 0, 10, 6],

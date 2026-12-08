@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scrubGitEnv } from '../core/scripts/lib/worktree-check.mjs';
-import { analyze, buildArchive, parseIso, writeArchive } from '../core/scripts/coordination-archive.mjs';
+import { analyze, buildArchive, closedByStrike, noteBytes, parseIso, writeArchive } from '../core/scripts/coordination-archive.mjs';
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'core', 'scripts', 'coordination-archive.mjs');
 const TODAY = '2026-10-31';
@@ -345,5 +345,71 @@ test('expired ### note under Handed-over work is detected and moved to the archi
     assert.match(arch, /### 2026-10-20 old handoff \[expires: 2026-10-25\]/);
     assert.match(arch, /old body line/);
     assert.match(src, /## Handed-over work/);
+  } finally { t.cleanup(); }
+});
+
+// ---- struck-through + done closed notes ----
+const STRUCK = '~~PENDING APPROVAL~~';
+const struckSource = (...blocks) => `# Agent Coordination
+
+## Protocol
+text
+
+## Active claims
+
+| Session | Item code | Since | State |
+|---|---|---|---|
+
+## Open messages
+
+${blocks.join('\n\n')}
+
+## Closed
+`;
+
+test('closedByStrike: struck title + done mark + date, no open marker, old enough', () => {
+  const body = 'decision text';
+  const ok = (h, b = body, today = '2026-10-31', min = 3) => closedByStrike(h, b, parseIso(today), min);
+  assert.equal(ok(`## ${STRUCK} ✅ APPROVED 2026-10-20 (owner)`), true);
+  assert.equal(ok(`## ${STRUCK} ✅ APPROVED 2026-10-20`, 'still PENDING review'), false); // open marker in the body
+  assert.equal(ok(`## ${STRUCK} ✅ APPROVED 2026-10-20 awaiting x`), false); // open marker after the strike
+  assert.equal(ok(`## ${STRUCK} ✅ APPROVED (no date)`), false);
+  assert.equal(ok('## ✅ DECISIONS 2026-10-20'), false); // not struck: the mark may mean "still valid"
+  assert.equal(ok('## PENDING ✅ APPROVED 2026-10-20'), false); // no strike
+  // age: closing date 2026-10-29 is 2 days old on 10-31 (kept), 3 days old on 11-01 (moves)
+  assert.equal(ok(`## ${STRUCK} ✅ APPROVED 2026-10-29`, body, '2026-10-31'), false);
+  assert.equal(ok(`## ${STRUCK} ✅ APPROVED 2026-10-29`, body, '2026-11-01'), true);
+  assert.equal(ok(`## ${STRUCK} ✅ APPROVED 2026-10-29`, body, '2026-10-31', 2), true); // configurable
+});
+
+test('struck + done sections are closed notes: dry run reports block count and bytes, --write moves only the old ones', () => {
+  const source = struckSource(
+    `## ${STRUCK} ✅ APPROVED 2026-10-20 -- old-one\nbody one`,
+    `## ${STRUCK} ✅ APPROVED 2026-10-30 -- fresh-one\nbody two`,
+    `## ${STRUCK} ✅ APPROVED 2026-10-20 -- open-one\nstill AWAITING the second step`,
+  );
+  const t = setup({ source });
+  try {
+    const a = analyze(source, parseIso(TODAY), 7, 3);
+    assert.deepEqual(a.closedNotes.map((n) => /old-one/.test(n.heading)), [true]);
+    assert.ok(noteBytes(a) > 0);
+    const dry = t.run().stdout;
+    assert.match(dry, /movable note blocks: 1 \(\d+ B\) -- file \d+ B -> about \d+ B/);
+    assert.equal(JSON.parse(t.run('--json').stdout).noteBlocks.count, 1);
+    assert.equal(t.run('--check').status, 1); // a closed note section still in the file
+    assert.equal(t.run('--write').status, 0);
+    const src = fs.readFileSync(t.file, 'utf8');
+    assert.ok(!src.includes('old-one') && src.includes('fresh-one') && src.includes('open-one'));
+    assert.match(fs.readFileSync(t.arch, 'utf8'), /### ~~PENDING APPROVAL~~ ✅ APPROVED 2026-10-20 -- old-one\nbody one/);
+  } finally { t.cleanup(); }
+});
+
+test('coordination.closedNoteMinAgeDays comes from the config (CLI)', () => {
+  const source = struckSource(`## ${STRUCK} ✅ APPROVED 2026-10-30 -- fresh-one\nbody`);
+  const t = setup({ source });
+  try {
+    assert.equal(JSON.parse(t.run('--json').stdout).noteBlocks.count, 0);
+    fs.writeFileSync(path.join(t.dir, 'agent-scaffold.config.json'), JSON.stringify({ coordination: { closedNoteMinAgeDays: 1 } }));
+    assert.equal(JSON.parse(t.run('--json').stdout).noteBlocks.count, 1);
   } finally { t.cleanup(); }
 });

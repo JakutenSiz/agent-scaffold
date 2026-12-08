@@ -20,6 +20,11 @@
  * the old board). The archive is written first, then the board, each through a temp file and
  * an atomic rename - a crash in between leaves a duplicate, never a loss.
  *
+ * TARGET ARCHIVE: without --archive, the section goes to config.board.archive while that file plus the new
+ * section stays within config.board.archiveSplitBytes (default 1900000; env BOARD_ARCHIVE_SPLIT_BYTES
+ * overrides) - otherwise to today's dated part `<archive>-YYYYMMDD.md` (`-2`, `-3` ... when that one is
+ * full too), created with a header when missing. This keeps every file under the push gate's blob limit.
+ *
  * USAGE:
  *   node scripts/board-archive.mjs            # dry run (default)
  *   node scripts/board-archive.mjs --write    # move
@@ -89,6 +94,27 @@ export function buildArchive(boardText, archiveText, fmt, today) {
   return { board, archive, count: move.length, codes };
 }
 
+const pad2 = (n) => String(n).padStart(2, '0');
+
+/** Chooses the archive file for a section of `addBytes`: the main archive while it fits, else today's dated part. */
+export function pickArchive(mainFile, today, addBytes, limit) {
+  const size = (f) => (fs.existsSync(f) ? fs.statSync(f).size : 0);
+  if (size(mainFile) + addBytes <= limit) return { file: mainFile, isNew: false };
+  const ext = path.extname(mainFile);
+  const stem = mainFile.slice(0, mainFile.length - ext.length);
+  const stamp = `${today.getFullYear()}${pad2(today.getMonth() + 1)}${pad2(today.getDate())}`;
+  const part = (n) => `${stem}-${stamp}${n > 1 ? '-' + n : ''}${ext}`;
+  let n = 1;
+  while (fs.existsSync(part(n + 1))) n++;
+  if (fs.existsSync(part(n)) && size(part(n)) + addBytes > limit) n++;
+  return { file: part(n), isNew: !fs.existsSync(part(n)) };
+}
+
+function partHeader(today) {
+  const day = `${today.getFullYear()}-${pad2(today.getMonth() + 1)}-${pad2(today.getDate())}`;
+  return `# Task board archive - closures of ${day}\n\n> The main archive reached its size threshold (board.archiveSplitBytes), so this round is archived in a separate file.\n`;
+}
+
 function atomicWrite(file, text) {
   const tmp = `${file}.tmp-${process.pid}`;
   fs.writeFileSync(tmp, text);
@@ -110,13 +136,21 @@ function main() {
   const { root, config } = loadConfig(value('--root') ?? SCRIPT_DIR);
   const fmt = boardFormat(config);
   const source = path.resolve(value('--source') ?? path.join(root, config.board.file));
-  const archive = path.resolve(value('--archive') ?? path.join(root, config.board.archive));
+  const mainArchive = path.resolve(value('--archive') ?? path.join(root, config.board.archive));
   const today = todayDate(value('--today'));
 
   if (!fs.existsSync(source)) { console.error(`board-archive: board file not found: ${source}`); return 2; }
   const boardText = fs.readFileSync(source, 'utf8');
-  const archiveText = fs.existsSync(archive) ? fs.readFileSync(archive, 'utf8') : '';
   const { move, carriesWork } = classify(parseItems(boardText, fmt), fmt);
+  let archive = mainArchive;
+  let archiveIsNew = false;
+  if (!value('--archive')) {
+    const limit = Number(process.env.BOARD_ARCHIVE_SPLIT_BYTES) || config.board.archiveSplitBytes || 1900000;
+    const lines = boardText.split('\n');
+    const addBytes = Buffer.byteLength(move.map((it) => lines.slice(it.start, it.end).join('\n')).join('\n')) + 200;
+    ({ file: archive, isNew: archiveIsNew } = pickArchive(mainArchive, today, addBytes, limit));
+  }
+  const archiveText = fs.existsSync(archive) ? fs.readFileSync(archive, 'utf8') : archiveIsNew ? partHeader(today) : '';
 
   if (flag('--json')) {
     const brief = (it) => ({ code: it.code, heading: it.heading.slice(0, 100) });
@@ -125,7 +159,7 @@ function main() {
   }
   if (flag('--write')) {
     if (!move.length) { console.log('board-archive: 0 items to move, nothing done.'); return 0; }
-    if (!flag('--force') && isDirty([source, archive])) {
+    if (!flag('--force') && isDirty([source, ...(archiveIsNew ? [] : [archive])])) {
       console.error('board-archive: the board or archive has uncommitted changes - another session may be writing. Ask first; use --force to write anyway.');
       return 1;
     }
@@ -134,11 +168,12 @@ function main() {
     catch (e) { console.error(`board-archive: ${e.message}`); return 1; }
     atomicWrite(archive, result.archive);
     atomicWrite(source, result.board);
-    console.log(`board-archive: ${result.count} item(s) moved to the archive.`);
+    console.log(`board-archive: ${result.count} item(s) moved to the archive (${path.basename(archive)}).`);
     return 0;
   }
   console.log(`board-archive (dry run): ${move.length} done item(s) to move`);
   for (const it of move) console.log(`  -> ${it.code}  (line ${it.start + 1}, ${it.end - it.start} lines)`);
+  console.log(`target archive: ${path.basename(archive)}${archiveIsNew ? ' (new)' : ''}`);
   console.log(`done but carries work (stays): ${carriesWork.length}`);
   for (const it of carriesWork) console.log(`  ! ${it.code}  (line ${it.start + 1})`);
   if (move.length) console.log('  to apply: node scripts/board-archive.mjs --write');
