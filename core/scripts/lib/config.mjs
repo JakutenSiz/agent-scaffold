@@ -37,7 +37,7 @@ export const DEFAULTS = {
   // checkMode: block | warn - what the commit-time coordination check does with findings.
   coordination: { file: 'coordination.md', archive: 'coordination-archive.md', ceiling: 1200, ceilingBytes: 131072, staleClaimDays: 7, checkMode: 'block' },
   // reuseGate: block | off - the reuse-registry deny in the map guardian (the map injection stays).
-  memoryBank: { dir: 'memory-bank', ceiling: 800, ceilingBytes: 65536, maxLineChars: 2048, windowDays: 14, mapBudgetBytes: 8000, pendingPhrases: ['pending', 'awaiting', 'waiting for', 'blocked'], reuseGate: 'block' },
+  memoryBank: { dir: 'memory-bank', ceiling: 800, ceilingBytes: 65536, maxLineChars: 2048, windowDays: 14, mapBudgetBytes: 8000, pendingPhrases: ['pending', 'awaiting', 'waiting for', 'blocked'], reuseGate: 'block', notPendingMarker: '<!-- not-pending:' },
   docs: { reports: 'reports', specs: 'specs', workingRules: 'docs/agent-working-rules.md', memoryBankGuide: 'docs/memory-bank-guide.md', memoryBankSchema: 'docs/memory-bank-schema.json', toolTraps: 'docs/tool-traps.md' },
   delegation: {
     // denyAfterReads / denyAfterEdits: 0 = never deny (warn only).

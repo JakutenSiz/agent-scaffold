@@ -117,3 +117,22 @@ test('unknown repo name: usage error, exit 2', () => {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('not-pending marker: an old entry whose body mentions a pending word is still archived; unmarked one stays', () => {
+  const raw = `# Active
+
+## 2020-01-04 - went dark, later enabled
+<!-- not-pending: 2026-12-05 flag enabled (evidence: board) -->
+Feature shipped flag off, awaiting deploy.
+
+## 2020-01-05 - still dark
+Feature flag off, awaiting deploy.
+`;
+  const plan = planArchive(raw, { days: 14, pendingPhrases: ['flag off', 'awaiting'] });
+  assert.equal(plan.toMove.length, 1);
+  assert.match(plan.toMove[0].heading, /later enabled/);
+  assert.match(plan.toMove[0].body, /not-pending: 2026-12-05/);
+  // marker is configurable
+  const custom = planArchive(raw.replace('not-pending', 'done-ok'), { days: 14, pendingPhrases: ['flag off', 'awaiting'], notPendingMarker: '<!-- done-ok:' });
+  assert.equal(custom.toMove.length, 1);
+});

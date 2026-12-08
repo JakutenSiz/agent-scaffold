@@ -57,6 +57,8 @@
     "mapBudgetBytes": 8000,
     "$comment_reuseGate": "reuseGate (block | off) is set by the profile: off keeps the map injection but never denies a write.",
     "$comment_pendingPhrases": "An entry containing one of these phrases is never archived. Add the phrases of your own language; the Turkish words below are examples of that and may stay or go.",
+    "$comment_notPendingMarker": "An entry whose body contains this marker (case-insensitive) ignores pendingPhrases, so a closed entry that still mentions a pending word can be archived. Write e.g. <!-- not-pending: 2026-12-05 flag enabled (evidence) --> inside the entry; the line moves to the archive with it.",
+    "notPendingMarker": "<!-- not-pending:",
     "pendingPhrases": [
       "pending", "awaiting", "waiting for", "not yet deployed", "flag off", "dark-launched", "blocked",
       "bekliyor", "bekleniyor", "henüz", "bayrak kapalı", "karanlık"
