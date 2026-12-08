@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { boardFormat, parseItems } from '../core/scripts/lib/board-format.mjs';
-import { classify, buildArchive } from '../core/scripts/board-archive.mjs';
+import { classify, buildArchive, pickArchive } from '../core/scripts/board-archive.mjs';
 
 const fmt = boardFormat({});
 const SCRIPT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../core/scripts/board-archive.mjs');
@@ -103,4 +103,69 @@ test('CLI: dry run changes nothing, --write moves, files stay consistent', () =>
     const json = JSON.parse(run('--json').stdout);
     assert.deepEqual(json.move, []);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// ---- target archive choice: a dated part when the main archive would pass the threshold ----
+function splitSetup() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-archive-split-'));
+  fs.writeFileSync(path.join(dir, 'task-board.md'), BOARD);
+  fs.writeFileSync(path.join(dir, 'task-board-archive.md'), ARCHIVE);
+  const run = (limit, ...a) => spawnSync(process.execPath, [SCRIPT, '--root', dir, '--today', '2026-12-01', ...a], { encoding: 'utf8', env: { ...process.env, BOARD_ARCHIVE_SPLIT_BYTES: String(limit) } });
+  return { dir, run, read: (n) => fs.readFileSync(path.join(dir, n), 'utf8'), has: (n) => fs.existsSync(path.join(dir, n)) };
+}
+
+test('pickArchive: main archive while it fits; dated part (then -2) when it does not', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-archive-pick-'));
+  try {
+    const main = path.join(dir, 'task-board-archive.md');
+    fs.writeFileSync(main, 'x'.repeat(100));
+    const day = new Date(2026, 11, 1);
+    assert.deepEqual(pickArchive(main, day, 50, 1000), { file: main, isNew: false });
+    const part = pickArchive(main, day, 50, 120);
+    assert.equal(path.basename(part.file), 'task-board-archive-20261201.md');
+    assert.equal(part.isNew, true);
+    fs.writeFileSync(part.file, 'y'.repeat(100));
+    assert.equal(path.basename(pickArchive(main, day, 50, 120).file), 'task-board-archive-20261201-2.md');
+    fs.writeFileSync(main, 'x'.repeat(200));
+    assert.equal(pickArchive(main, day, 25, 220).file, part.file); // main is full; fits the existing part
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('CLI: under the threshold writes the main archive, no part is created', () => {
+  const t = splitSetup();
+  try {
+    assert.equal(t.run(1000000, '--write').status, 0);
+    assert.match(t.read('task-board-archive.md'), /### 0102-done/);
+    assert.equal(t.has('task-board-archive-20261201.md'), false);
+  } finally { fs.rmSync(t.dir, { recursive: true, force: true }); }
+});
+
+test('CLI: over the threshold the dated part is created with a header; main archive unchanged; dry run names it', () => {
+  const t = splitSetup();
+  try {
+    assert.match(t.run(100).stdout, /target archive: task-board-archive-20261201\.md \(new\)/);
+    assert.equal(t.has('task-board-archive-20261201.md'), false);
+    assert.equal(t.run(100, '--write').status, 0);
+    const part = t.read('task-board-archive-20261201.md');
+    assert.match(part, /^# Task board archive - closures of 2026-12-01\n\n> /);
+    assert.match(part, /### 0102-done ✅/);
+    assert.equal(t.read('task-board-archive.md'), ARCHIVE);
+  } finally { fs.rmSync(t.dir, { recursive: true, force: true }); }
+});
+
+test('CLI: an explicit --archive ignores the threshold; config.board.archiveSplitBytes is read when no env var is set', () => {
+  const t = splitSetup();
+  try {
+    const main = path.join(t.dir, 'task-board-archive.md');
+    assert.equal(t.run(1, '--write', '--archive', main).status, 0);
+    assert.match(t.read('task-board-archive.md'), /### 0102-done/);
+    assert.equal(t.has('task-board-archive-20261201.md'), false);
+  } finally { fs.rmSync(t.dir, { recursive: true, force: true }); }
+  const u = splitSetup();
+  try {
+    fs.writeFileSync(path.join(u.dir, 'agent-scaffold.config.json'), JSON.stringify({ board: { archiveSplitBytes: 100 } }));
+    const env = { ...process.env }; delete env.BOARD_ARCHIVE_SPLIT_BYTES;
+    const r = spawnSync(process.execPath, [SCRIPT, '--root', u.dir, '--today', '2026-12-01'], { encoding: 'utf8', env });
+    assert.match(r.stdout, /task-board-archive-20261201\.md/);
+  } finally { fs.rmSync(u.dir, { recursive: true, force: true }); }
 });
