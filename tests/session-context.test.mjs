@@ -183,24 +183,19 @@ test('shellExec: returns stdout, rejects on timeout', async () => {
 });
 
 // ---- note -----------------------------------------------------------------------------------------
-test('buildNote: roles, claim rule, handoff skill and decision authority come from config', () => {
-  const config = cfg({
-    projectName: 'Demo',
-    humanGatekeeper: 'Alice',
-    humans: ['Alice', 'Bob'],
-    delegation: { subagents: { scout: 'looker' } },
-    session: { skills: ['deploy'], context: { handoffSkill: 'wrapup' } },
-  });
+test('buildNote: short note - the standing rules already in CLAUDE.md are not repeated; only 2/5/6 and a pointer remain', () => {
+  const config = cfg({ projectName: 'Demo', humanGatekeeper: 'Alice', humans: ['Alice', 'Bob'], session: { skills: ['deploy'] } });
   const note = buildNote({ config, statusLines: ['size: big'], pullLine: 'PULL', hasCoordination: true, hasBoard: true });
   assert.match(note, /^Demo session note:\nsize: big\nPULL/);
-  assert.match(note, /'looker'/);
-  assert.match(note, /\/deploy/);
-  assert.match(note, /A claim is ONE row/);
-  assert.match(note, /\/wrapup/);
-  assert.match(note, /need Alice to approve/);
-  assert.match(note, /Humans who instruct agents: Alice, Bob/);
+  assert.match(note, /^2\) .*activeContext\.md/m);
+  assert.match(note, /^5\) COORDINATION: coordination\.md/m);
+  assert.match(note, /^6\) BOARD: /m);
+  assert.match(note, /CLAUDE\.md/);
+  assert.match(note, /docs\/agent-working-rules\.md/);
+  for (const n of [1, 3, 4, 7, 8, 9]) assert.doesNotMatch(note, new RegExp(`^${n}\\) `, 'm'));
+  assert.doesNotMatch(note, /need Alice|Humans who instruct|delegation-first|ARCHITECT/i);
+  assert.ok(note.length < 1500, `note is ${note.length} chars`);
   const bare = buildNote({ config: cfg({ session: { skills: [] } }) });
-  assert.doesNotMatch(bare, /^3\) /m);
   assert.doesNotMatch(bare, /^5\) /m);
   assert.doesNotMatch(bare, /^6\) /m);
 });

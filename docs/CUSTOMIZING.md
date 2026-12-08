@@ -47,7 +47,7 @@ only names the entry. The contract is: **one line or nothing**; the exit code is
 ignored, a missing script or a timeout is skipped silently, and all lines share a time
 budget (`session.linesBudgetMs`). A sentinel that has nothing to report prints nothing.
 To add your own (pending migrations, an expiring certificate, a stale dry-run flag),
-write a script with a `--line` mode and add an entry. The array in your config replaces
+write a script with a `--line` mode and add an entry. The default list ends with `install-health`, which prints one line only when `core.hooksPath` is empty or has no pre-push hook, the secret scanner is missing from PATH, or a hook file named in `.claude/settings.json` is absent (it reports, never fixes). The session note itself stays short on purpose: the standing rules are in `CLAUDE.md`, so the note carries only live status and a pointer. The array in your config replaces
 the default list as a whole, so copy the defaults from the example config first.
 
 ## Adding a commit-time check

@@ -57,6 +57,7 @@ export const DEFAULTS = {
       { id: 'orphans', command: 'node scripts/orphan-process.mjs --line' },
       { id: 'memory-bank', command: 'node scripts/memory-bank-check.mjs --line' },
       { id: 'rules', command: 'node scripts/rule-inventory.mjs --line' },
+      { id: 'install-health', command: 'node scripts/install-health.mjs --line' },
     ],
     context: { warnTokens: 300000, idleMinutes: 60, idleMinTokens: 100000, handoffSkill: 'handoff', offEnv: 'CONTEXT_WATCH' },
   },

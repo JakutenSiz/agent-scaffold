@@ -82,7 +82,8 @@
       { "id": "hygiene", "command": "node scripts/git-hygiene-watch.mjs --line" },
       { "id": "orphans", "command": "node scripts/orphan-process.mjs --line" },
       { "id": "memory-bank", "command": "node scripts/memory-bank-check.mjs --line" },
-      { "id": "rules", "command": "node scripts/rule-inventory.mjs --line" }
+      { "id": "rules", "command": "node scripts/rule-inventory.mjs --line" },
+      { "id": "install-health", "command": "node scripts/install-health.mjs --line" }
     ],
     "$comment_lines": "Status lines of the SessionStart note. Contract: the command prints ONE line or nothing; its exit code is ignored. Add your own sentinel here instead of editing the hook. This array replaces the default list as a whole.",
     "context": { "idleMinutes": 60, "idleMinTokens": 100000, "handoffSkill": "handoff", "offEnv": "CONTEXT_WATCH" }
