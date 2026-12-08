@@ -53,6 +53,9 @@ export const DEFAULTS = {
   delegation: {
     // denyAfterReads / denyAfterEdits: 0 = never deny (warn only).
     warnAfterReads: 5, denyAfterReads: 10, countShell: true, warnAfterEdits: 15, denyAfterEdits: 0,
+    // managerTier: opt-in second level. true = an agent of type 'manager' (core/.claude/agents/manager.md)
+    // may open scout/analyst/worker/verifier; everything else stays denied. false = single-level tree.
+    managerTier: false,
     subagents: { scout: 'scout', analyst: 'analyst', worker: 'worker', verifier: 'verifier' },
   },
   session: {
@@ -68,6 +71,7 @@ export const DEFAULTS = {
       { id: 'orphans', command: 'node scripts/orphan-process.mjs --line' },
       { id: 'memory-bank', command: 'node scripts/memory-bank-check.mjs --line' },
       { id: 'rules', command: 'node scripts/rule-inventory.mjs --line' },
+      { id: 'install-health', command: 'node scripts/install-health.mjs --line' },
     ],
     context: { warnTokens: 300000, idleMinutes: 60, idleMinTokens: 100000, handoffSkill: 'handoff', offEnv: 'CONTEXT_WATCH' },
   },

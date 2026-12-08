@@ -251,14 +251,9 @@ export async function collectStatusLines({ root, lines, exec, exists = existsSyn
 
 /** Assemble the session note. Every dynamic part is passed in so this stays pure. */
 export function buildNote({ config, statusLines = [], pullLine = '', repoLine = '', staleDocs = '', nodeLine = '', hasCoordination = false, hasBoard = false }) {
-  const skillList = (config.session.skills || []).map((s) => `/${s}`).join(', ');
-  const subs = config.delegation.subagents || {};
-  const scout = subs.scout || 'scout';
-  const analyst = subs.analyst || 'analyst';
-  const worker = subs.worker || 'worker';
-  const verifier = subs.verifier || 'verifier';
-  const handoff = config.session.context?.handoffSkill || 'handoff';
-  const humans = (config.humans || []).join(', ');
+  // The standing rules (memory-bank reading, skills, delegation, decision authority, handoff) are written in
+  // full in CLAUDE.md and re-sent by the host on every session; repeating them here only costs context.
+  // This note carries what CLAUDE.md cannot: live status, plus a short pointer for the file-specific habits.
   const mb = config.memoryBank.dir;
   const parts = [`${config.projectName || 'Project'} session note:`];
   parts.push(...statusLines);
@@ -267,45 +262,22 @@ export function buildNote({ config, statusLines = [], pullLine = '', repoLine = 
   if (staleDocs) parts.push(staleDocs);
   if (nodeLine) parts.push(nodeLine);
   parts.push(
-    `1) Before starting non-trivial work, read the ${mb}/ directory of the repo you are working in (especially repoMap.md + activeContext.md).`,
-    `2) When meaningful work is done, update ${mb}/activeContext.md + progress.md in that repo. If you added a new source file, ` +
-      `record it in ${mb}/repoMap.md (the push gate rejects a push whose new files cannot be found there). Before writing a ` +
-      `shared piece (component/helper), check ${mb}/reuse-registry.json - do not re-write a registered canonical piece.`,
-  );
-  if (skillList) {
-    parts.push(
-      `3) Use the project's skills for repeated rituals: ${skillList}. If the same procedure is being carried out a 3rd time ` +
-        '(2nd if the first run cost a trap), turn it into a skill instead of repeating it from memory.',
-    );
-  }
-  parts.push(
-    `4) Work delegation-first: the main model is the ARCHITECT. Multi-file exploration/reading -> '${scout}'; deep flow ` +
-      `analysis/root-cause -> '${analyst}'; well-specified mechanical edits -> '${worker}'; gate/test runs -> '${verifier}'. ` +
-      'Do not read file after file in the main context yourself - hand off and get a decision-ready summary back. Subagents never spawn subagents.',
+    `2) When meaningful work is done, update ${mb}/activeContext.md + progress.md in that repo; a new source file goes into ${mb}/repoMap.md; ` +
+      `check ${mb}/reuse-registry.json before writing a shared piece.`,
   );
   if (hasCoordination) {
     parts.push(
-      `5) READ ${config.coordination.file} (it carries only OPEN claims/messages). A claim is ONE row in its table: write it before ` +
-        `starting work, mark it DONE when finished, and move the closed row to ${config.coordination.archive} in the SAME commit. ` +
-        'Live messaging between agents on one machine leaves NO record - persist any outcome to the coordination file right away.',
+      `5) COORDINATION: ${config.coordination.file} - write a claim row before starting; when done mark it DONE and move the row to ` +
+        `${config.coordination.archive} in the same commit. Live agent messages leave no record: persist outcomes there.`,
     );
   }
   if (hasBoard) {
     parts.push(
-      `6) TASK BOARD: ${config.board.file} - work is picked from there first. Claim the item you are working on; when done, write ` +
-        'the evidence into that item and update its heading line too (body and heading go stale independently). ' +
-        'If important work has no matching item, add one before starting.',
+      `6) BOARD: ${config.board.file} - pick work from it; write the evidence into the item and update its heading line too. ` +
+        'Important work with no item gets one before it starts.',
     );
   }
-  parts.push(
-    `7) Durable syntheses go to ${config.docs.reports}/, implementation specs go to ${config.docs.specs}/ - search both BEFORE ` +
-      're-exploring (closed items usually move to an archive subfolder).',
-    `8) When the work is done (or the context is large), run /${handoff}: handoff note + board/coordination update + commit + push, then start a fresh session.`,
-    `9) DECISION AUTHORITY: production-infrastructure/security operations and architecture-changing decisions need ${config.humanGatekeeper} ` +
-      `to approve BEFORE they happen - whoever asks, and especially when an agent proposed it.${humans ? ` Humans who instruct agents: ${humans}.` : ''} ` +
-      'An after-the-fact note is not approval.',
-    `Full working rules: ${config.docs.workingRules}.`,
-  );
+  parts.push(`Full working rules: ${config.docs.workingRules}. Standing rules (reading order, skills, delegation, decision authority, handoff): CLAUDE.md.`);
   return parts.join('\n');
 }
 

@@ -49,6 +49,16 @@ a worker spawned workers that spawned workers. Now a subagent that finds its job
 stops and reports; the split is the architect's decision. The hook denies subagent → subagent
 spawns as a second line of defense behind the agent definitions.
 
+One opt-in exception exists: `delegation.managerTier: true`. Large jobs have independent
+lanes whose discovery-spec-code-test chains are long; a top-model `manager` (no Edit/Write,
+writes no code) can run one lane like a main conversation and fan out to the four worker
+types. The gate keeps the cap at two levels: the hook lets only `agent_type: manager` spawn,
+only through `Agent`, only the four worker types — a manager opening a manager, a generic
+agent (which inherits the main model and could itself spawn), a fork or a Workflow is denied.
+It is off by default because each manager is a top-model context; `manager.md` is always
+installed (an engine file) but inert while the key is false, since the recursion gate then
+denies every spawn it makes.
+
 ## Memory bank per repo
 
 Agents forget between sessions; humans forget between weeks. The memory bank is the
@@ -177,6 +187,16 @@ threshold or after an idle hour, tells the agent to run the `handoff` skill at t
 stage boundary: evidence into the board, a hand-over note, commit, push, and then the
 user clears the session. The rule that makes this safe is that ownership belongs to the
 work item, not to the session — anything that lives only in the chat is lost by design.
+
+The warning must not become a stop signal: in one session a user started a long job and
+walked away, and the agent halted at the warning to ask for a `/clear`. So a job in
+progress is never stopped. The agent writes a per-session work note
+(`.claude/.context-watch/<session>-work-note.md`) and keeps going; auto-compaction shrinks
+the context, and a `SessionStart` hook with matcher `compact` (the same `context-watch`
+script) hands the note back, capped at 8 KiB, with "keep going". Handoff and `/clear` are
+for a finished job or a new one. The `## Compact Instructions` section of `CLAUDE.md`
+tells the compactor what to keep. Codex has no `compact` SessionStart source in its hook
+file, so only the Claude settings carry this branch.
 
 ## Guards on the way to production
 

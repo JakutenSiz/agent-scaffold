@@ -34,7 +34,12 @@ decision-ready summaries enter the main context.
 - [R-02] **The agent tree is single-level.** Only the main agent delegates. A subagent
   never spawns its own subagent; if the job is bigger than its brief, it stops and
   reports back, and the main agent decides how to split it. (Unrestricted workers
-  recurse and loop; measured, not theoretical.)
+  recurse and loop; measured, not theoretical.) **Opt-in exception:** with
+  `delegation.managerTier: true` the main agent may open a `manager`
+  (`.claude/agents/manager.md`, top model, no Edit/Write, writes no code) for one lane of a
+  large job. A manager may open ONLY `scout`/`analyst`/`worker`/`verifier`; no other manager,
+  no generic/untyped agent, no fork, no Workflow (`read-guard` enforces it). Workers still
+  spawn nothing. Default is off.
 - [R-03] Generic subagents inherit the main model unless told otherwise — always pass the
   mid model to a generic subagent unless the sub-task truly needs the top model. Prefer
   the defined agents: their model, effort and tools are pinned in `.claude/agents/`.
@@ -117,10 +122,14 @@ decision-ready summaries enter the main context.
   older than `board.humanStepExpiryWeeks` is flagged — do it, or drop it with a reason.
 - [R-27] **Short sessions.** A main session that keeps a huge context re-reads it on every
   call. The `context-watch` hook tells you when the context passes
-  `session.context.warnTokens` or the session sat idle. When it does and the current
-  piece of work is done (or the new message is a new job), run the `handoff` skill
+  `session.context.warnTokens` or the session sat idle. When it does and the whole job
+  is done (or the new message is a new job), run the `handoff` skill
   (hand-over note + board → commit → push) and tell the user to clear the session — you
-  cannot clear it yourself. Ownership belongs to the work item, not the session: hand
+  cannot clear it yourself. **Never stop a long or autonomous job for this warning:**
+  write the session's work note (path in the hook note, `<session>-work-note.md`: goal,
+  done, next step, open workers, touched files, pending approvals) and keep going;
+  auto-compaction shrinks the context and the `SessionStart` `compact` hook hands the
+  note back (capped at 8 KiB). Ownership belongs to the work item, not the session: hand
   over at a stage boundary (decision → spec → code → combined gate → deploy →
   acceptance), never mid-stage without a note in "Handed-over work".
 

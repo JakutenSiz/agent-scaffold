@@ -47,7 +47,7 @@ only names the entry. The contract is: **one line or nothing**; the exit code is
 ignored, a missing script or a timeout is skipped silently, and all lines share a time
 budget (`session.linesBudgetMs`). A sentinel that has nothing to report prints nothing.
 To add your own (pending migrations, an expiring certificate, a stale dry-run flag),
-write a script with a `--line` mode and add an entry. The array in your config replaces
+write a script with a `--line` mode and add an entry. The default list ends with `install-health`, which prints one line only when `core.hooksPath` is empty or has no pre-push hook, the secret scanner is missing from PATH, or a hook file named in `.claude/settings.json` is absent (it reports, never fixes). The session note itself stays short on purpose: the standing rules are in `CLAUDE.md`, so the note carries only live status and a pointer. The array in your config replaces
 the default list as a whole, so copy the defaults from the example config first.
 
 ## Adding a commit-time check
@@ -98,11 +98,32 @@ Rename the files under `.claude/agents/`, the `name:` in their frontmatter, and
 `delegation.subagents` in the config. Codex profiles in `.codex/config.toml` are named
 independently; keep them aligned by hand.
 
+## Enabling the manager tier (two-level agent tree)
+
+The agent tree is single-level by default. To let the main session open sub-orchestrators,
+set `"delegation": { "managerTier": true }`. An agent of type `manager`
+(`.claude/agents/manager.md`) may then open only the four worker types
+(`delegation.subagents` names are honoured); read-guard denies every other spawn. The file is
+installed either way and stays inert while the key is false. Not part of any profile.
+
 ## Disabling a guard
 
 Remove its entry from `.claude/settings.json` `hooks`. Prefer loosening a parameter
 (higher `denyAfterReads`, `failClosed: false`) over removing the hook; each guard exists
 because of a measured incident (see `DESIGN.md`).
+
+## Context cost options (settings, not installed by default)
+
+Two optional `.claude/settings.json` settings reduce what every call re-reads. Neither is
+written by the installer because they change the host's behaviour and fit some projects
+only:
+
+- `"autoCompactWindow": 350000` (a token count; pick it near `session.context.warnTokens`)
+  caps the main context by auto-compaction, which the `compact` hook above then recovers
+  from.
+- `"disableClaudeAiConnectors": true` stops the host from loading account-level connector
+  tool definitions at session start, which trims the opening load. Use it when the project
+  does not rely on those connectors.
 
 ## Adding a skill
 

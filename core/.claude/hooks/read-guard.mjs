@@ -65,6 +65,12 @@ const COUNT_SHELL = config.delegation.countShell !== false;
 const WORKER_NAME = config.delegation.subagents?.worker || 'worker';
 const SCOUT_NAME = config.delegation.subagents?.scout || 'scout';
 const ANALYST_NAME = config.delegation.subagents?.analyst || 'analyst';
+const VERIFIER_NAME = config.delegation.subagents?.verifier || 'verifier';
+// Opt-in two-level tree (delegation.managerTier). Off by default: the tree stays single-level.
+const MANAGER_TIER = config.delegation.managerTier === true;
+// Types a manager may open: the fixed-model worker types, none of which can spawn. An untyped
+// or generic agent inherits the main model and could itself spawn, so it is NOT on the list.
+const MANAGER_MAY_OPEN = new Set([SCOUT_NAME, ANALYST_NAME, WORKER_NAME, VERIFIER_NAME]);
 
 const stateDir = process.env.READ_GUARD_STATE_DIR || path.join(root, '.claude', '.read-guard');
 try {
@@ -169,6 +175,20 @@ const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
 const isSubagent = Boolean(input.agent_id || input.agent_type);
 
 if (isSubagent) {
+  // SECOND LEVEL (opt-in): the agent type 'manager' may open ONLY the worker types, via Agent.
+  if (MANAGER_TIER && mode === 'pre' && SPAWN_TOOLS.has(tool) && input.agent_type === 'manager') {
+    if (tool === 'Agent' && MANAGER_MAY_OPEN.has(String(input.tool_input?.subagent_type || ''))) {
+      process.exit(0); // manager -> worker type: allowed
+    }
+    emit('PreToolUse', {
+      permissionDecision: 'deny',
+      permissionDecisionReason:
+        '[read-guard] A manager may open only ' + [...MANAGER_MAY_OPEN].join('/') + ' via Agent, with ' +
+        'subagent_type always set. No other manager, no untyped/generic agent, no fork, no Workflow — the tree ' +
+        'is at most two levels. If the job is bigger than your part, STOP and report how it should be split.',
+    });
+    process.exit(0);
+  }
   // RECURSION GATE — a subagent must not spawn its own subagent, or the
   // agent tree folds in on itself and loops.
   if (mode === 'pre' && SPAWN_TOOLS.has(tool)) {
