@@ -90,8 +90,9 @@ decision-ready summaries enter the main context.
 
 - [R-13] The scaffold is installed and refreshed by its CLI, never by hand-copying files:
   `agent-scaffold install` writes it, `agent-scaffold upgrade` refreshes the engine files
-  and leaves a `<file>.new` next to anything you changed, `agent-scaffold doctor` reports
-  what is missing. Reconcile every `.new` file, then delete it. `upgrade` does not wire
+  and leaves a `<file>.new` (a three-way merge when the package history has your base)
+  next to anything you changed that the package also changed, `agent-scaffold doctor`
+  reports what is missing. Reconcile every `.new` file, then delete it. `upgrade` does not wire
   git hooks; `doctor` fails on a missing wiring.
 
 ## 4. Sessions

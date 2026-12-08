@@ -139,10 +139,19 @@ node bin/agent-scaffold.mjs doctor  <project-dir>
 ```
 
 `upgrade` refreshes the engine files from the newer package and records the result in
-`.agent-scaffold/manifest.json`. A file you changed by hand is never overwritten: the new
-version is written next to it as `<file>.new`. Reconcile each one (take what you want
-from the `.new` file, keep your edits), delete the `.new` file, and `doctor` stops
-warning about it. Seed files (the generated documents) and your config are not touched.
+`.agent-scaffold/manifest.json`. A file you changed by hand is never overwritten: when
+the package changed that file since your last install or upgrade, the new version is
+written next to it as `<file>.new`; when the package did not change it, your file is
+simply kept and nothing is written. If the package is a git checkout, `upgrade` finds the
+version you were installed from in the package history (by the manifest's sha256) and the
+`.new` holds a three-way merge: your edits on top of the new package version, with any
+conflict marked `<<<<<<< yours` / `>>>>>>> package` (the output line says "3-way merged"
+and how many conflicts). Without that history the `.new` is the bare package file.
+Reconcile each one (resolve the markers, or take what you want and keep your edits),
+move it over or delete it, and `doctor` stops warning about it. The manifest records the
+version a `.new` offered, so the same version is never offered twice: deleting a `.new`
+without taking anything declines it. Seed files (the generated documents) and your
+config are not touched.
 
 `upgrade` does not wire anything: it neither creates the `.agents/skills` and
 `.codex/hooks` links nor sets `core.hooksPath`. `install` does both; after a new clone,

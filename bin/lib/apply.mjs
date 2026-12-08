@@ -3,24 +3,32 @@
 //
 // Decision table per file class, comparing the project file (disk), the manifest hash (what the
 // last install wrote) and the package file (pkg):
-//   engine  missing or == pkg -> write/keep | disk == manifest -> update in place | otherwise -> <file>.new
+//   engine  missing or == pkg -> write/keep | disk == manifest -> update in place
+//           | package unchanged since the manifest (manifest == pkg) -> keep yours | otherwise -> <file>.new
 //   seed    missing -> write | equal -> keep | different: install writes <file>.new, upgrade never touches it
-//   hybrid  missing -> write | equal -> keep | different -> always <file>.new
+//   hybrid  missing -> write | equal -> keep | package unchanged since the manifest -> keep yours
+//           | otherwise -> <file>.new (even when you never touched it)
+// A <file>.new records the package version it offers in the manifest, so the same version is not
+// offered again; deleting the .new without taking anything declines it. When the base (the version
+// the manifest names) is found in the package history, the .new holds a three-way merge of your file
+// and the new package version (conflicts marked) instead of the bare package file.
 //   merge   additive merge in place (hooks files, .gitignore, .gitattributes); unmergeable -> <file>.new
 import fs from 'node:fs';
 import path from 'node:path';
 import { fromPosix, readIfExists, sha256 } from './util.mjs';
 import { mergeFile } from './merge.mjs';
 import { MANIFEST_REL, manifestText } from './manifest.mjs';
+import { merge3 } from './base.mjs';
 
 const abs = (target, rel) => path.join(target, fromPosix(rel));
 const wantsExec = (rel) => rel.startsWith('.githooks/') || rel.endsWith('.sh');
 
 /**
- * @param {{target:string, entries:Array<{rel:string,cls:string,content:Buffer}>, oldFiles:Object|null, mode:'install'|'upgrade'}} args
+ * @param {{target:string, entries:Array<{rel:string,cls:string,content:Buffer}>, oldFiles:Object|null, mode:'install'|'upgrade', findBase?:Function}} args
  * oldFiles: the manifest's file table, or null when there is no manifest (install, or an upgrade that adopts).
+ * findBase: (rel, sha256) => Buffer|null, the package version a file was installed from (bin/lib/base.mjs).
  */
-export function planEntries({ target, entries, oldFiles, mode }) {
+export function planEntries({ target, entries, oldFiles, mode, findBase = null }) {
   const files = { ...(oldFiles ?? {}) };
   const actions = [];
   const writes = [];
@@ -33,9 +41,18 @@ export function planEntries({ target, entries, oldFiles, mode }) {
     const old = oldFiles?.[rel];
     const record = () => { files[rel] = { sha256: pkgSha, class: cls }; };
     const act = (kind, extra = {}) => actions.push({ rel, cls, kind, ...extra });
-    const writeNew = (kind = 'new', note) => {
-      writes.push({ rel: `${rel}.new`, content });
+    const writeNew = (kind = 'new', note, data = content) => {
+      writes.push({ rel: `${rel}.new`, content: data });
       act(kind, { newRel: `${rel}.new`, note });
+    };
+    // The package changed this file and your copy differs from it: offer the new version once.
+    const offerNew = () => {
+      const base = old && findBase ? findBase(rel, old.sha256) : null;
+      const merged = base ? merge3({ ours: disk, base, theirs: content }) : null;
+      if (merged && !merged.conflicts && sha256(merged.text) === diskSha) act('kept', { note: 'package change already in your file' });
+      else if (merged) writeNew('new', merged.conflicts ? `3-way merged, ${merged.conflicts} conflict(s) marked` : '3-way merged, no conflicts', merged.text);
+      else writeNew('new');
+      record();
     };
     const write = (kind, data, extra) => {
       writes.push({ rel, content: data });
@@ -71,7 +88,8 @@ export function planEntries({ target, entries, oldFiles, mode }) {
     if (cls === 'hybrid') {
       if (disk === null) { write('created', content); record(); }
       else if (diskSha === pkgSha) { keep(); record(); }
-      else writeNew('new');
+      else if (old && old.sha256 === pkgSha) act('kept');
+      else offerNew();
       continue;
     }
 
@@ -79,7 +97,8 @@ export function planEntries({ target, entries, oldFiles, mode }) {
     if (disk === null) { write(old ? 'restored' : 'created', content); record(); }
     else if (diskSha === pkgSha) { keep(); record(); }
     else if (old && diskSha === old.sha256) { write('updated', content); record(); }
-    else writeNew('new');
+    else if (old && old.sha256 === pkgSha) act('kept');
+    else offerNew();
   }
 
   // Files the previous install tracked that the package no longer has: reported, never deleted.

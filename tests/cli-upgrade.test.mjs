@@ -77,16 +77,63 @@ function snapshot(dir) {
 
 const ENGINE = 'scripts/md-size-watch.mjs';
 
-test('user changed an engine file: upgrade does not overwrite it and leaves <file>.new', () => {
+test('user changed an engine file the package did not change: kept, no <file>.new', () => {
   const dir = installed();
   write(dir, ENGINE, '// my local patch\n');
   const r = upgrade(dir);
   assert.equal(r.code, 0, r.out);
   assert.equal(read(dir, ENGINE), '// my local patch\n');
+  assert.ok(!exists(dir, `${ENGINE}.new`), r.out);
+  assert.match(r.out, /kept \(yours\)/);
+});
+
+test('user changed an engine file the package changed: <file>.new once, the offered version is recorded', () => {
+  const dir = installed();
+  asOldPackage(dir, ENGINE, '// old package version\n');
+  write(dir, ENGINE, '// my local patch\n');
+  const r = upgrade(dir);
+  assert.equal(r.code, 0, r.out);
+  assert.equal(read(dir, ENGINE), '// my local patch\n');
+  // the old version is not in the package history: no base, the .new is the bare package file
   assert.equal(read(dir, `${ENGINE}.new`), pkgBytes(ENGINE));
   assert.ok(r.out.includes(`${ENGINE}.new`), r.out);
-  // The manifest still records the pristine hash, so the next upgrade conflicts again until the user resolves it.
   assert.equal(manifestOf(dir).files[ENGINE].sha256, sha256(Buffer.from(pkgBytes(ENGINE))));
+  // reconciled (kept own version, deleted the .new): the next upgrade does not offer the same version again
+  fs.rmSync(path.join(dir, `${ENGINE}.new`));
+  const again = upgrade(dir);
+  assert.equal(again.code, 0, again.out);
+  assert.ok(!exists(dir, `${ENGINE}.new`), again.out);
+});
+
+test('base found in the package history: the <file>.new is a three-way merge of your edit and the new package', (t) => {
+  const git = (...args) => spawnSync('git', ['-C', ROOT, ...args], { encoding: 'utf8', env: scrubGitEnv() });
+  if (git('rev-parse', '--is-inside-work-tree').status !== 0) { t.skip('package is not a git checkout'); return; }
+  // An older package version of some engine file whose first line is unchanged, so a line added on top merges cleanly.
+  let rel = null;
+  let oldText = null;
+  for (const cand of ['.claude/hooks/read-guard.mjs', 'scripts/md-size-watch.mjs', 'scripts/board-lint.mjs', '.claude/hooks/session-context.mjs']) {
+    const cur = pkgBytes(cand);
+    for (const c of git('log', '--format=%H', '--', `core/${cand}`).stdout.split('\n').filter(Boolean)) {
+      const show = git('show', `${c}:core/${cand}`);
+      if (show.status !== 0 || show.stdout === cur || show.stdout.split('\n')[0] !== cur.split('\n')[0]) continue;
+      rel = cand; oldText = show.stdout; break;
+    }
+    if (rel) break;
+  }
+  if (!rel) { t.skip('no usable older version in the package history'); return; }
+  const dir = installed();
+  asOldPackage(dir, rel, oldText);
+  const lines = oldText.split('\n');
+  write(dir, rel, [lines[0], '// LOCAL PATCH', ...lines.slice(1)].join('\n'));
+  const r = upgrade(dir);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /3-way merged/);
+  const merged = read(dir, `${rel}.new`);
+  assert.ok(merged.includes('// LOCAL PATCH'), 'the local edit survives in the .new');
+  if (/no conflicts/.test(r.out)) {
+    const cur = pkgBytes(rel).split('\n');
+    assert.equal(merged, [cur[0], '// LOCAL PATCH', ...cur.slice(1)].join('\n'));
+  }
 });
 
 test('user did not change it: an engine file from an older package is updated in place and the manifest renewed', () => {
@@ -120,6 +167,11 @@ test('hybrid files always get <file>.new, even when the user never touched them'
   assert.equal(r.code, 0, r.out);
   assert.equal(read(dir, rel), '# old rules\n');
   assert.equal(read(dir, `${rel}.new`), pkgBytes(rel));
+  // edited hybrid file the package did not change since: no .new
+  const dir3 = installed();
+  write(dir3, rel, '# our own rules\n');
+  assert.equal(upgrade(dir3).code, 0);
+  assert.ok(!exists(dir3, `${rel}.new`));
   // identical hybrid file: nothing to review, no .new
   const dir2 = installed();
   assert.equal(upgrade(dir2).code, 0);
@@ -157,7 +209,8 @@ test('no manifest: adopt. Identical files are recorded, different ones get .new,
   assert.equal(read(dir, ENGINE), '// diverged before adoption\n');
   assert.ok(exists(dir, `${ENGINE}.new`));
   const m = manifestOf(dir);
-  assert.equal(m.files[ENGINE], undefined);
+  // the offered package version is recorded, so the next upgrade does not offer it again
+  assert.equal(m.files[ENGINE].sha256, sha256(Buffer.from(pkgBytes(ENGINE))));
   assert.equal(m.files['scripts/board-lint.mjs'].class, 'engine');
   assert.equal(m.files['scripts/board-lint.mjs'].sha256, sha256(Buffer.from(pkgBytes('scripts/board-lint.mjs'))));
 });
@@ -195,6 +248,7 @@ test('.codex/hooks.json: user hook survives and a removed wire is restored', () 
 test('--dry-run reports the plan and leaves the tree byte-identical', () => {
   const dir = installed();
   asOldPackage(dir, ENGINE, '// old package version\n');
+  asOldPackage(dir, 'scripts/board-lint.mjs', '// old board-lint\n');
   write(dir, 'scripts/board-lint.mjs', '// user patch\n');
   fs.rmSync(path.join(dir, 'scripts/orphan-process.mjs'));
   const s = JSON.parse(read(dir, '.claude/settings.json'));

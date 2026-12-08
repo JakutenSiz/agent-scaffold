@@ -7,6 +7,7 @@ import { CORE, fromPosix, packageVersion, readJson } from './util.mjs';
 import { CONFIG_REL, EXAMPLE_CONFIG_REL, buildEntries, mergedConfig } from './entries.mjs';
 import { describePlan, executePlan, planEntries } from './apply.mjs';
 import { MANIFEST_REL, readManifest } from './manifest.mjs';
+import { makeBaseFinder } from './base.mjs';
 import { ensureDirectoryLink, ensureHooksPath } from '../../core/.claude/hooks/ensure-agent-compat.mjs';
 
 const LINKS = [['.agents/skills', '.claude/skills'], ['.codex/hooks', '.claude/hooks']];
@@ -154,7 +155,7 @@ export function upgrade({ target: targetArg, dryRun = false, check = true, log =
     log(error.message);
     return 1;
   }
-  const plan = planEntries({ target, entries, oldFiles: adopt ? null : manifest.value.files, mode: 'upgrade' });
+  const plan = planEntries({ target, entries, oldFiles: adopt ? null : manifest.value.files, mode: 'upgrade', findBase: adopt ? null : makeBaseFinder() });
   for (const line of describePlan(plan, { dry: dryRun })) log(line);
 
   const example = readJson(path.join(CORE, EXAMPLE_CONFIG_REL));
