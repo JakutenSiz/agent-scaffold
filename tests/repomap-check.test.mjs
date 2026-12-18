@@ -167,7 +167,7 @@ test('pure helpers: lower(), parseArgs(), isCovered(), filterSource()', () => {
 test('agent tool directories (.claude/.codex/.agents/.githooks) are not product source', () => {
   const ignore = buildIgnore([], 'memory-bank');
   assert.deepEqual(
-    filterSource(['.claude/hooks/a-hook.mjs', '.claude/hooks/lib/x-lib.mjs', '.codex/y-tool.mjs', '.agents/z-tool.mjs', '.githooks/w-hook.mjs', 'src/real-code.mjs', 'sub/.claude/q.mjs'], ['mjs'], ignore),
+    filterSource(['.claude/hooks/a-hook.mjs', '.claude/hooks/lib/x-lib.mjs', '.codex/y-tool.mjs', '.opencode/plugins/agent-scaffold/index.ts', '.agents/z-tool.mjs', '.githooks/w-hook.mjs', 'src/real-code.mjs', 'sub/.claude/q.mjs'], ['mjs', 'ts'], ignore),
     ['src/real-code.mjs', 'sub/.claude/q.mjs'],
   );
 });

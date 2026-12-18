@@ -8,7 +8,7 @@
 > existing repo can be the target) — so that it becomes the finished, self-contained
 > project. Below, `proje/` stands for that target.
 >
-> This file is tool-agnostic. It works for Claude Code, Codex CLI, Gemini CLI or any
+> This file is tool-agnostic. It works for Claude Code, Codex CLI, OpenCode V2, Gemini CLI or any
 > agent that can read files, run shell commands and write files. Parts that only one tool
 > can use (Claude Code hooks, Codex profiles, `GEMINI.md`) are installed anyway; they are
 > inert elsewhere and cheap to keep.
@@ -77,7 +77,7 @@ list verbatim and ask for a ≤ 60-line summary with file paths.
 | **Syntax / type check per file type** | What is the cheapest correct check for an edited file? (`node --check`, `tsc --noEmit -p <dir>`, `python -m py_compile`, `go vet ./...`, `cargo check`, …). This fills `editCheck` in the config. |
 | **Deploy story** | Branch names that deploy (CI triggers, `deploy*.sh`, docs), hosts, services. If nothing deploys, say so. |
 | **Data layer** | DB engine, migrations dir, ORM or raw SQL, shared schema across repos. |
-| **Existing agent docs** | `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.cursorrules`, `.claude/`, `.codex/`, `docs/`, `memory-bank/`. These must be merged, never replaced. |
+| **Existing agent docs** | `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.cursorrules`, `.claude/`, `.codex/`, `.opencode/`, `docs/`, `memory-bank/`. These must be merged, never replaced. |
 | **Prose language** | Language of comments, commit messages, README. This is the default for `language`. |
 | **Domain** | What the product does, in 3–5 sentences, from README / docs / route names / models. |
 | **Hotspots** | The 10–20 files a newcomer must know: entry points, routers, config, schema, shared helpers, the biggest modules. |
@@ -110,7 +110,7 @@ example), use it with the default as the first option; otherwise ask in plain te
    legal…)? Default: one person, tag `OWNER`, role "the project owner", who decides
    everything. The answer fills `humanGatekeeper`, `humans` and the "Decision authority"
    section of `CLAUDE.md`.
-5. **Which agent tools** the team uses (Claude Code / Codex / Gemini / other). Default:
+5. **Which agent tools** the team uses (Claude Code / Codex / OpenCode V2 / Gemini / other). Default:
    install all wiring.
 6. **Anything that must never be touched** (prod credentials dir, generated code, vendor
    dirs, a folder another team owns). These go into the rulebook's "never touch" list.
@@ -218,10 +218,11 @@ proje/
   scripts/pre-commit-check.mjs      the logic behind .githooks/pre-commit
   scripts/list-configured-repos.mjs helper used by setup-hooks.*
   .claude/settings.json             Claude Code hook wiring + safe read-only allowlist
-  .claude/hooks/*.mjs               session-context, context-watch, read-guard, git-shield, map-guardian, edit-check, push-guard, test-runner-guard, secret-shield, ensure-agent-compat, codex-guard-adapter (+ lib/)
+  .claude/hooks/*.mjs               session-context, context-watch, read-guard, git-shield, map-guardian, edit-check, push-guard, test-runner-guard, secret-shield, ensure-agent-compat, codex-guard-adapter, opencode-adapter (+ lib/)
   .claude/agents/{scout,analyst,worker,verifier}.md
   .claude/skills/{gate-ritual,orchestrator,handoff,new-skill}/SKILL.md
   .codex/config.toml, .codex/hooks.json
+  .opencode/plugins/agent-scaffold/index.ts    OpenCode V2 local server plugin (automatic discovery)
   .githooks/pre-commit              board lint + coordination check + project checks, only for what is staged
   .githooks/pre-push                secret scan + syntax gate on deploy-branch pushes, large-file check on every push
   .gitattributes                    LF for sh/mjs/git hooks (a CRLF checkout breaks the hooks)

@@ -113,6 +113,7 @@
   "testRunner": { "processName": "chrome-headless-shell", "maxProcesses": 8, "triggerPattern": "playwright|e2e" },
   "orphans": { "pattern": "node --test", "maxAgeMinutes": 60, "maxRssMB": 4096 },
   "codex": { "riskyPatterns": [] },
+  "opencode": { "enabled": true, "offline": false },
   "secretScan": { "tool": "gitleaks", "failClosed": true, "skipEnv": "SKIP_PUSH_GATE" },
   "secrets": {
     "mode": "block",

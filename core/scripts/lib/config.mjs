@@ -87,6 +87,7 @@ export const DEFAULTS = {
   pushGate: { maxBlobMB: 2, bigBlobMode: 'warn', bigBlobEnv: 'BIG_FILE_OK', requireHooksPath: true, mapGate: 'block', confirm: 'ask' },
   testRunner: { processName: 'chrome-headless-shell', maxWorkers: 2, maxProcesses: 8, triggerPattern: 'playwright|e2e' },
   orphans: { pattern: 'node --test', maxAgeMinutes: 60, maxRssMB: 4096 },
+  opencode: { enabled: true, offline: false },
   codex: { riskyPatterns: [] },
   secretScan: { tool: 'gitleaks', failClosed: true, skipEnv: 'SKIP_PUSH_GATE' },
   // Secret-file shield. Globs without "/" match the base name. `allow` is subtracted from `protectedPaths`.

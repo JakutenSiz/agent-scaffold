@@ -199,6 +199,12 @@ export const GATES = [
     label: () => 'block',
     escape: () => 'none (project hooks must be trusted in Codex)',
   },
+  {
+    id: 'opencode-adapter', file: HOOK + 'opencode-adapter.mjs', external: 'OpenCode V2 server',
+    summary: 'runs shared session and tool hooks, rejects ask and deny before tool execution',
+    label: (c) => c.opencode?.enabled === false ? 'off' : 'block',
+    escape: () => 'opencode.enabled=false',
+  },
   // ---- git pre-commit
   {
     id: 'board-lint', file: 'scripts/board-lint.mjs', via: 'scripts/pre-commit-check.mjs',

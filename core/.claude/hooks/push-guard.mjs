@@ -227,7 +227,7 @@ function evaluate(inv, ctx) {
 
   // GATE 1 — BEHIND-PUSH: no push before pulling. --force* is a deliberate overwrite.
   for (const sp of live) {
-    if (inv.force || sp.force) continue;
+    if (ctx.offline || inv.force || sp.force) continue;
     try {
       run(['fetch', '--quiet', remote, sp.dst], 15000);
       const behind = parseInt(run(['rev-list', '--count', `HEAD..${remote}/${sp.dst}`]), 10) || 0;
@@ -388,7 +388,7 @@ function main() {
   for (const inv of invocations) {
     let res = {};
     try {
-      res = evaluate(inv, { root, config, cmd });
+      res = evaluate(inv, { root, config, cmd, offline: input.offline });
     } catch {
       res = {}; // internal error — fail open
     }

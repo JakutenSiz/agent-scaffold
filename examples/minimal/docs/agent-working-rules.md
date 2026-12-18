@@ -185,7 +185,8 @@ Several sessions and workers use the same checkout at the same time.
   staged: board lint, the coordination archive check, and the project checks in
   `preCommit.checks`.
 - [R-46] The same shields run for every tool that can be hooked. Codex gets them through
-  `codex-guard-adapter` (an "ask" becomes a "deny" there); a tool without hooks follows
+  `codex-guard-adapter` and OpenCode V2 through `opencode-adapter`. Both adapters
+  reject actions that require Claude approval. A tool without hooks follows
   these rules by hand and the tool-independent git hooks still apply.
 
 - [R-47] The `secret-shield` hook stops an agent from reading or overwriting secret files

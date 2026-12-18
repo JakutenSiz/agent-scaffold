@@ -19,7 +19,7 @@ Requirements: Node ≥ 18 and git.
 1. Put your project into `proje/` (a source tree, a git clone, several repos side by
    side, or just a `proje/PROJECT.md` describing what you want to build). Another
    directory works too; below, `proje/` stands for it.
-2. Open your agent (Claude Code, Codex, Gemini CLI, …) in this folder and say:
+2. Open your agent (Claude Code, Codex, OpenCode V2, Gemini CLI, …) in this folder and say:
 
    > Read `START.md` and do what it says.
 
@@ -77,6 +77,7 @@ umbrella directory that contains the repos.
 | `.claude/skills/` | `gate-ritual`, `orchestrator`, `handoff`, `new-skill` |
 | `scripts/` | Sentinels and movers (plus `gate-record`, `done-gate`, `handoff-packet`): `md-size-watch`, `memory-bank-archive`, `memory-bank-check`, `repomap-check`, `repomap-split`, `board-staleness`, `board-lint`, `board-archive`, `board-duplicate`, `human-queue`, `coordination-archive`, `git-hygiene-watch`, `git-hygiene-clean`, `orphan-process`, `rule-inventory`, `delegation-share`, `pre-commit-check`, `pre-push-check` + shared helpers in `lib/` |
 | `.githooks/`, `setup-hooks.*` | Tool-independent gates: pre-commit (board lint, coordination check, your own checks — only for what is staged), pre-push (secret scan and syntax gate on the pushed content for deploy branches, large-new-file check) |
+| `.opencode/plugins/agent-scaffold/` | Local V2 server plugin for the shared hooks. See [setup, offline mode and limitations](docs/CUSTOMIZING.md#opencode-v2). |
 | `.codex/` | Codex profiles mirroring the roles, hook wiring |
 | `agent-scaffold.config.json` | Every parameter in one place: repos, commands, ceilings, deploy branches, labels, humans, status lines, gate modes, language |
 
@@ -117,7 +118,7 @@ end to end on two projects (a small Node service and a Python/uv research repo);
 v0.2 bootstrap procedure has not yet been re-run by a fresh agent on a new project. Not
 exercised by hand: a multi-repo layout end to end, Codex actually dispatching the adapter
 (it must trust the project hooks first), Gemini as the bootstrapping agent. CI runs the
-tests on Linux and macOS (`.github/workflows/test.yml`). Windows has not been tried.
+tests on Linux and macOS (`.github/workflows/test.yml`). A Windows CI job covers the OpenCode adapter with simulated V2 events. Live OpenCode dispatch remains unverified.
 
 Upgrading a project installed from v0.1: see `docs/CUSTOMIZING.md` § Updating the
 package itself.
@@ -134,7 +135,7 @@ bin/           the CLI: install, upgrade, doctor
 examples/     a generated example installation (examples/minimal)
 proje/        your project goes here; the output is generated inside it
 core/         the fixed layer, copied into the project unchanged
-  docs/  scripts/  .claude/  .codex/  .githooks/  setup-hooks.*
+  docs/  scripts/  .claude/  .codex/  .opencode/  .githooks/  setup-hooks.*
   agent-scaffold.config.example.json
   templates/  filled by the agent, never copied raw
 tests/        tests of core/ (npm test); not copied
@@ -194,6 +195,7 @@ What each gate does under the three profiles, generated from the code (`node cor
 | `test-runner-guard` test runs with too many workers or while orphaned runner processes pile up | PreToolUse Bash\|PowerShell | block (> 4 workers) | block (> 2 workers) | block (> 1 workers) | lower the worker count / clean up orphans |
 | `edit-check` post-edit syntax/type check from repos[].editCheck (wakes the agent on failure) | PostToolUse Edit\|Write | off | off | off | none |
 | `codex-guard-adapter` replays the Bash hooks for Codex; `ask` becomes `deny`; risky commands fail closed | Codex PreToolUse (Bash) | block | block | block | none (project hooks must be trusted in Codex) |
+| `opencode-adapter` runs shared session and tool hooks, rejects ask and deny before tool execution | OpenCode V2 server | block | block | block | opencode.enabled=false |
 | `board-lint` board edits that break the compact item template | git pre-commit | off | warn | block | BOARD_LINT=skip |
 | `coordination-check` coordination file with closed note sections still in it | git pre-commit | warn | block | block | COORDINATION_CHECK=skip |
 | `done-gate` closing a board item without a green gate record (opt-in: needs doneGate.command) | git pre-commit | off | block (opt-in: set doneGate.command) | block (opt-in: set doneGate.command) | PRE_COMMIT_SKIP_DONE_GATE=1 |

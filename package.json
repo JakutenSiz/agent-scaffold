@@ -15,6 +15,7 @@
     "bin",
     "core",
     "examples",
+    "docs",
     "README.md",
     "START.md"
   ],

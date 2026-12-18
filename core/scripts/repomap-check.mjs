@@ -43,7 +43,7 @@
 // directory name also comes from config.memoryBank.dir when available.
 //
 // The argument is a directory, or else the `name` of a config.repos entry; neither -> exit 2.
-// Agent tool directories (.claude/, .codex/, .agents/, .githooks/) are never product source.
+// Agent tool directories (.claude/, .codex/, .opencode/, .agents/, .githooks/) are never product source.
 //
 // Exit code: 0 = clean, 1 = there are files missing from the map, 2 = bad argument,
 // 0 = no repoMap.md exists at all (fail-open) or a git error (fail-open).
@@ -88,7 +88,7 @@ export function buildIgnore(guardIgnore, memoryBankDir) {
     /\.md$/, /\.d\.ts$/, /(^|\/)migrations\//, new RegExp(`(^|/)${escapeRe(memoryBankDir)}/`), /(^|\/)node_modules\//,
     /(^|\/)(public|assets|static)\//, /\.(json|ya?ml|css|scss|svg|png|jpe?g|lock)$/,
     // Agent tool directories at the repo root are the scaffold's own tooling, not product source.
-    /^\.claude\//, /^\.codex\//, /^\.agents\//, /^\.githooks\//,
+    /^\.claude\//, /^\.codex\//, /^\.opencode\//, /^\.agents\//, /^\.githooks\//,
   ]);
 }
 

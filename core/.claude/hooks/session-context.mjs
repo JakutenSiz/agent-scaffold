@@ -409,17 +409,17 @@ async function main() {
 
   // Pull first so the board/coordination files and status lines below are read fresh.
   let pullLine = '';
-  if (config.session.autoPull) {
+  if (!input.offline && config.session.autoPull) {
     try { pullLine = await rootPullLine(root); } catch {}
   }
 
   const safe = (p) => p.catch(() => '');
   const [repoLine, staleDocs, statusLines] = await Promise.all([
-    safe(repoFreshness(root, config)),
+    input.offline ? 'Offline: remote freshness unverified.' : safe(repoFreshness(root, config)),
     safe(staleDocEntries(root, config).then((e) => staleDocsLine(e, Date.now(), config.session.staleDocHours ?? 24))),
     collectStatusLines({
       root,
-      lines: config.session.lines,
+      lines: input.offline ? [] : config.session.lines,
       exec: shellExec,
       budgetMs: config.session.linesBudgetMs ?? DEFAULT_LINES_BUDGET_MS,
     }).catch(() => []),

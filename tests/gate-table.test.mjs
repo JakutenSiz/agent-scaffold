@@ -103,7 +103,7 @@ test('registry: git-hook steps point at a script that a .githooks file really ru
 test('registry: new gates are present (secret-shield, done-gate, codex adapter)', async () => {
   const { GATES } = await gatesMod();
   const ids = GATES.map((g) => g.id);
-  for (const id of ['secret-shield', 'done-gate', 'codex-guard-adapter', 'git-shield', 'read-guard-recursion', 'push-guard-confirm']) {
+  for (const id of ['secret-shield', 'done-gate', 'codex-guard-adapter', 'opencode-adapter', 'git-shield', 'read-guard-recursion', 'push-guard-confirm']) {
     assert.ok(ids.includes(id), `missing gate ${id}`);
   }
 });

@@ -20,6 +20,7 @@ the hooks or scripts.
 | `preCommit` | `checks`: your own commit-time checks (see below). |
 | `pushGate` | `maxBlobMB` and `bigBlobMode` (`warn` or `block`) for new large files, the escape variable's name, `requireHooksPath`. |
 | `testRunner`, `orphans` | Process name to count, worker and process ceilings, the command pattern that triggers the guard; what counts as a hung test process. |
+| `opencode` | `enabled` defaults to true. Set `offline` to true to skip remote Git checks and session status commands. See [OpenCode V2](#opencode-v2). |
 | `codex` | `riskyPatterns`: extra command patterns for which the Codex adapter fails closed. |
 | `secretScan` | Scanner binary, fail-closed behaviour, the escape-hatch env var name. |
 | `humanGatekeeper`, `humans`, `labels` | Who approves gated steps, one tag per human who instructs agents (the `Human step` field and the human queue use them), and how the two authorization tags are spelled. |
@@ -252,3 +253,51 @@ Re-running `START.md` on a project that already has `agent-scaffold.config.json`
 it loads the config, skips answered questions and only regenerates missing files. Ask it
 explicitly to refresh a specific file (typically `repoMap.md` or `capabilityRegistry.md`)
 when the code has moved a lot.
+
+## OpenCode V2
+
+Run `node bin/agent-scaffold.mjs install proje` for a new project or
+`node bin/agent-scaffold.mjs upgrade proje` for an existing installation.
+Review any `.new` files, run `node bin/agent-scaffold.mjs doctor proje` and restart
+OpenCode at the installed root. Only load plugins from trusted projects.
+[V2 discovers local plugins](https://opencode.ai/docs/build/plugins/) under
+`.opencode/plugins/`. The managed `agent-scaffold/index.ts` entry imports
+`.claude/hooks/opencode-adapter.mjs`. Leave `opencode.json(c)` and other plugins
+in place. Registering this plugin again could double-count reads.
+
+The adapter needs Node 18+ on the server PATH. It uses the
+[V2 server API](https://opencode.ai/docs/build/plugins/server) directly, with
+no SDK download, package install, symlink or POSIX shell required for dispatch.
+On Windows, paths with spaces are passed as individual arguments. Install Git
+for Windows for the Git gates. Project commands such as edit checks still need
+to run in the host shell. The shared command scanners have limited PowerShell
+coverage. The shared deploy lock skips Windows because it relies on POSIX
+`ps` and `lsof`. The test runner uses `tasklist` on Windows.
+
+For disconnected projects, add this field to `agent-scaffold.config.json` and
+restart OpenCode. Set `enabled` to false to disable all adapter registrations.
+
+```json
+{ "opencode": { "enabled": true, "offline": true } }
+```
+
+Offline mode skips session pull, freshness fetches, custom session lines and
+the push guard's fetch and behind check. Remote state can be stale. Local gates
+still run. This switch does not isolate the network. Check your model provider,
+edit commands, Git hooks and tools separately.
+
+| V2 event or [tool](https://opencode.ai/docs/tools/) | Shared behavior and limits |
+| --- | --- |
+| First `prompt` per session | Runs compatibility and session context, then resets read/edit counters on every prompt. A reload or eviction from the 256-session cache can repeat startup. Sessions without prompts lack main-session registration. Claude agent roles and nesting cannot be inferred reliably. |
+| `context` and `compaction` | Delivers queued notes once on the next primary model call, including work notes after a compaction request. Map guidance can arrive after the edit. No Claude JSONL transcript is supplied, so token and idle warnings are unavailable. |
+| `execute.before` | Dispatches the packaged guards for shell, read, grep, glob, edit, write and subagent. Patch sections and move targets are checked individually, with added lines as content. A patch can count as several edits. Unknown tools, external terminals and custom Claude settings commands are outside this mapping. |
+| `execute.after` | Successful calls trigger read reminders or awaited edit checks. Failures from checks are logged and queued. V2 has no Claude async rewake, so a finished turn may need another prompt. |
+
+The adapter rejects the before callback on deny, ask, exit 2 or runner errors.
+The tool callback has no equivalent interactive approval result. Guards that
+silently skip a check retain that behavior. OpenCode permissions still apply.
+Doctor checks installed files only. To verify real dispatch in a disposable
+project with the default blocking policy, create a dummy `.env` containing
+only a harmless marker. Ask OpenCode to read it and confirm a `secret-shield`
+error without the marker. Check a normal read too. The automated tests use
+mock V2 registrations and real Node hooks.

@@ -62,7 +62,7 @@ test('a healthy installation: exit 0, no FAIL, and the rows are PASS/WARN/FAIL',
   assert.equal(d.json.ok, true);
   for (const c of d.json.checks) assert.ok(['PASS', 'WARN', 'FAIL'].includes(c.status), c.id);
   const ids = d.json.checks.map((c) => c.id);
-  for (const id of ['config', 'manifest', 'engine-files', 'settings-wiring', 'codex-wiring', 'hooks-path', 'node', 'secret-scan', 'memory-bank', 'rule-inventory']) {
+  for (const id of ['config', 'manifest', 'engine-files', 'settings-wiring', 'codex-wiring', 'opencode-wiring', 'hooks-path', 'node', 'secret-scan', 'memory-bank', 'rule-inventory']) {
     assert.ok(ids.includes(id), `no ${id} row`);
   }
   const text = run(['doctor', dir]);

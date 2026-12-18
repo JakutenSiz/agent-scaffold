@@ -39,7 +39,7 @@ function install(configPatch = (c) => c) {
   git(dir, 'add', '-A');
   const first = git(dir, 'commit', '-q', '-m', 'first commit');
   assert.equal(first.code, 0, first.out);
-  return { dir, config, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
+  return { dir, config, cleanup: () => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 }) };
 }
 
 
@@ -151,7 +151,7 @@ test('(e) repomap-check --all does not report the scaffold own .claude files', (
   try {
     const r = node(p.dir, 'scripts/repomap-check.mjs', '.', '--all', '--json');
     const json = JSON.parse(r.stdout);
-    const scaffold = (json.missing ?? []).filter((f) => /^(\.claude|\.codex|\.agents|\.githooks)\//.test(f));
+    const scaffold = (json.missing ?? []).filter((f) => /^(\.claude|\.codex|\.opencode|\.agents|\.githooks)\//.test(f));
     assert.deepEqual(scaffold, [], r.out);
   } finally { p.cleanup(); }
 });

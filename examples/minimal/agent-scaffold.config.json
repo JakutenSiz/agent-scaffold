@@ -16,5 +16,6 @@
       "sourceExtensions": ["mjs"]
     }
   ],
+  "opencode": { "enabled": true, "offline": false },
   "secretScan": { "failClosed": false }
 }

@@ -58,8 +58,12 @@
       "sha256": "d08260d585bb830792049c6c50c3d9104ed2f43eebe5d4dfc362d9b771087bb6",
       "class": "engine"
     },
+    ".claude/hooks/opencode-adapter.mjs": {
+      "sha256": "8896ecb332b296b1875a7111a14e2d0647016175013f6dab821d64b05025f432",
+      "class": "engine"
+    },
     ".claude/hooks/push-guard.mjs": {
-      "sha256": "f995dd366932878f036d1c743607c59dd7059f5be82d38fd872dcd61435ef85a",
+      "sha256": "b690ce893ceec3fec0c3e1929996533ce8669a2b2f499a8f821a68bf494441df",
       "class": "engine"
     },
     ".claude/hooks/read-guard.mjs": {
@@ -71,7 +75,7 @@
       "class": "engine"
     },
     ".claude/hooks/session-context.mjs": {
-      "sha256": "a63c76b118d2d12a53e0babf3fdc2667b06076bb2c25c159a2e2ac6a0da7384f",
+      "sha256": "500dd757846ea46d5eb20e37718a4b71ab2d82c669f49d4259dfeaac8d6ca27c",
       "class": "engine"
     },
     ".claude/hooks/test-runner-guard.mjs": {
@@ -122,6 +126,10 @@
       "sha256": "68de39d9f9dc364ba0f276719f03f9fa5a8526b3ba7b9751e84384c77cd6c91d",
       "class": "merge"
     },
+    ".opencode/plugins/agent-scaffold/index.ts": {
+      "sha256": "18f549e40833c268facbbb7da989059f1cb4955a421a1057b8f292a00aa592b9",
+      "class": "engine"
+    },
     "AGENTS.md": {
       "sha256": "a6cd4ec4b6b3b3cbab7ed58fbe53bc8079f985e42c3d77001a731b1aa16eb684",
       "class": "seed"
@@ -135,7 +143,7 @@
       "class": "seed"
     },
     "agent-scaffold.config.json": {
-      "sha256": "9dc53d5f72bc8b317a9cd9962716d20d3b66dcfb1edcf47fcf0f2d09fe880443",
+      "sha256": "18b1a68b1e0d30ae0ec4f621e498df5c51ac3333e2e42e50f9ac53fc264aecb5",
       "class": "seed"
     },
     "coordination-archive.md": {
@@ -147,7 +155,7 @@
       "class": "seed"
     },
     "docs/agent-working-rules.md": {
-      "sha256": "ecba94e9b16f141faad589f83ad96858dbbfd5f399844f615f3db4b4d391936b",
+      "sha256": "0d4609ff6c56942c59e104bf0c06504158fe235c25efbef73508e77578449d48",
       "class": "hybrid"
     },
     "docs/memory-bank-guide-appendix.md": {
@@ -279,7 +287,7 @@
       "class": "engine"
     },
     "scripts/lib/config.mjs": {
-      "sha256": "ae2029ebf423b1faf4c8b7cb059aa664e0412d90695f81f09878b53291f44f82",
+      "sha256": "fe29da9c26c893db0909c256c2abb03e66bf555ed1e5bbd5a41821900cb45648",
       "class": "engine"
     },
     "scripts/lib/coordination-table.mjs": {
@@ -287,7 +295,7 @@
       "class": "engine"
     },
     "scripts/lib/gates.mjs": {
-      "sha256": "bda0fbfc25bdcfba96affbdf18949c30d3146f54ea4153b6b0217a89719af93a",
+      "sha256": "3e5bc218fd8c5a1f442bc1744bfc79fee884b83423158cff0630ede77998a11b",
       "class": "engine"
     },
     "scripts/lib/git-hygiene-common.mjs": {
@@ -335,7 +343,7 @@
       "class": "engine"
     },
     "scripts/repomap-check.mjs": {
-      "sha256": "47ab2977a4d4e92e813decbd0ceaa77a45d580002d667c93f5ce52209f805baa",
+      "sha256": "628e7cad8f1279ef8c651dda9af2ab7a2231777528f3aa95976081dfe5146e86",
       "class": "engine"
     },
     "scripts/repomap-split.mjs": {

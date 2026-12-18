@@ -89,6 +89,15 @@ export function runDoctor(targetArg) {
   checks.push(wiringRow(target, 'settings-wiring', '.claude/settings.json', '.claude/settings.json'));
   checks.push(wiringRow(target, 'codex-wiring', '.codex/hooks.json', '.codex/hooks.json'));
 
+  const plugin = '.opencode/plugins/agent-scaffold/index.ts';
+  const adapter = '.claude/hooks/opencode-adapter.mjs';
+  const missingPlugin = [plugin, adapter].filter(rel => !fs.existsSync(abs(target, rel)));
+  if (missingPlugin.length) add('opencode-wiring', 'FAIL', `missing ${missingPlugin.join(', ')}: run upgrade`);
+  else if (config?.opencode?.enabled === false) add('opencode-wiring', 'WARN', 'disabled by opencode.enabled');
+  else if (![plugin, adapter].every(rel => fs.readFileSync(abs(target, rel)).equals(fs.readFileSync(abs(CORE, rel))))) {
+    add('opencode-wiring', 'WARN', 'OpenCode plugin differs from package, review before loading');
+  } else add('opencode-wiring', 'PASS', 'V2 local server plugin installed, runtime enforcement unverified');
+
   // git hooks path and executable bits
   const gp = spawnSync('git', ['config', '--local', '--get', 'core.hooksPath'], { cwd: target, encoding: 'utf8' });
   const inRepo = fs.existsSync(path.join(target, '.git'));

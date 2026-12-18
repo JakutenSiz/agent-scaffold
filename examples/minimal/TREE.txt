@@ -13,6 +13,7 @@
 .claude/hooks/lib/deploy-lock.mjs
 .claude/hooks/lib/shell-words.mjs
 .claude/hooks/map-guardian.mjs
+.claude/hooks/opencode-adapter.mjs
 .claude/hooks/push-guard.mjs
 .claude/hooks/read-guard.mjs
 .claude/hooks/secret-shield.mjs
@@ -29,6 +30,7 @@
 .githooks/pre-commit
 .githooks/pre-push
 .gitignore
+.opencode/plugins/agent-scaffold/index.ts
 AGENTS.md
 CLAUDE.md
 GEMINI.md
