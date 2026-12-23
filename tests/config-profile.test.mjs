@@ -71,7 +71,7 @@ const OLD_DEFAULTS = {
 // Dotted paths of keys added together with profiles (excluded from the golden comparison).
 const NEW_KEYS = [
   'profile', 'opencode', 'secrets', 'doneGate', 'handoff',
-  'git.hygiene.equivalentMerge', 'delegation.managerTier', 'delegation.designDenyAfterReads', 'delegation.designMinutes',
+  'git.hygiene.equivalentMerge', 'delegation.managerTier', 'delegation.designDenyAfterReads', 'delegation.designMinutes', 'instructionDrift',
   'memoryBank.reuseGate', 'memoryBank.notPendingMarker', 'pushGate.mapGate', 'pushGate.confirm', 'coordination.checkMode',
   'board.lint.longLine', 'board.lint.totalCeiling', 'board.lint.totalCeilingErrorFrom', 'board.lint.verifyEvidenceShas',
   'board.archiveSplitBytes', 'coordination.closedNoteMinAgeDays',

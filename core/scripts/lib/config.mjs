@@ -85,6 +85,8 @@ export const DEFAULTS = {
       // off | cherry - cherry also recognises branches merged by squash / cherry-pick (read by the hygiene scripts).
       equivalentMerge: 'off' },
   },
+  // Stale-instruction check at commit time (scripts/instruction-drift.mjs): block | warn | off.
+  instructionDrift: { mode: 'block' },
   preCommit: { checks: [] },
   // mapGate: block | off (repo-map check on pushed source files); confirm: ask | off (deploy-branch ask).
   pushGate: { maxBlobMB: 2, bigBlobMode: 'warn', bigBlobEnv: 'BIG_FILE_OK', requireHooksPath: true, mapGate: 'block', confirm: 'ask' },
@@ -122,6 +124,7 @@ export const PROFILES = {
     git: { hygiene: { worktreeDebtAsk: 20 } },
     memoryBank: { reuseGate: 'off' },
     coordination: { checkMode: 'warn' },
+    instructionDrift: { mode: 'warn' },
     testRunner: { maxWorkers: 4 },
     doneGate: { mode: 'off' },
   },

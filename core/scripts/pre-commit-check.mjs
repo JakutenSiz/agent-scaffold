@@ -12,6 +12,8 @@
  *   - coordination: config.coordination.file staged -> node scripts/coordination-archive.mjs --check
  *     Both built-ins run only when the commit is made in the config-root repo itself, and are
  *     silently skipped when the script file does not exist (partial installs stay usable).
+ *   - instructions: CLAUDE.md, AGENTS.md, GEMINI.md, config.docs.workingRules or a
+ *     .claude/{agents,skills} markdown file staged -> node scripts/instruction-drift.mjs --check
  *   - done-gate:    board staged and config.doneGate.command set -> node scripts/done-gate.mjs --staged
  *     (escape PRE_COMMIT_SKIP_DONE_GATE=1)
  *   - project checks: config.preCommit.checks = [{ id, command, whenStaged: [glob, ...] }].
@@ -27,6 +29,7 @@
  *
  * Escape hatches (value shown in the block):
  *   board         config.board.lint.escapeEnv (default BOARD_LINT)  = skip
+ *   instruction-drift  INSTRUCTION_DRIFT = skip
  *   coordination  COORDINATION_CHECK = skip   (COORDINATION_CHECK=warn makes the check itself exit 0;
  *                 config.coordination.checkMode 'warn' sets it for you, an explicit value wins)
  *   project check <check.skipEnv, default PRE_COMMIT_SKIP_<ID>>   = 1   (ID upper-cased, non-alnum -> _)
@@ -98,6 +101,13 @@ export function planChecks(root, config, staged) {
       // config.coordination.checkMode 'warn' = COORDINATION_CHECK=warn for the script; a value already
       // in the environment (non-empty) is left alone and wins over the config.
       defaultEnv: config.coordination?.checkMode === 'warn' ? { COORDINATION_CHECK: 'warn' } : undefined });
+  }
+  const instructionGlobs = ['/CLAUDE.md', '/AGENTS.md', '/GEMINI.md', config.docs?.workingRules, '.claude/{agents,skills}/**/*.md'];
+  // Root files are matched exactly: a slash-less glob would also match nested files of the same name.
+  const instructions = staged.filter((f) => instructionGlobs.some((g) => g && globToRegExp(norm(g).replace(/^\//, '')).test(f)));
+  if (instructions.length && config.instructionDrift?.mode !== 'off' && script('scripts/instruction-drift.mjs')) {
+    plan.push({ id: 'instruction-drift', kind: 'script', argv: ['scripts/instruction-drift.mjs', '--check'], files: instructions,
+      escapeEnv: 'INSTRUCTION_DRIFT', escapeValue: 'skip' });
   }
   for (const c of config.preCommit?.checks ?? []) {
     if (!c?.id || !c.command) continue;

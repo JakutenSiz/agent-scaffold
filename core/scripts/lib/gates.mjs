@@ -222,6 +222,15 @@ export const GATES = [
     escape: () => 'COORDINATION_CHECK=skip',
   },
   {
+    id: 'instruction-drift', file: 'scripts/instruction-drift.mjs', via: 'scripts/pre-commit-check.mjs',
+    summary: 'expired EXPERIMENTAL labels and stale "single-level" claims in instruction files',
+    label: (c) => {
+      const mode = c.instructionDrift?.mode ?? 'block';
+      return mode === 'off' ? 'off' : mode === 'warn' ? 'warn' : 'block';
+    },
+    escape: () => 'INSTRUCTION_DRIFT=skip',
+  },
+  {
     id: 'done-gate', file: 'scripts/done-gate.mjs', via: 'scripts/pre-commit-check.mjs',
     summary: 'closing a board item without a green gate record (opt-in: needs doneGate.command)',
     label: (c) => {
