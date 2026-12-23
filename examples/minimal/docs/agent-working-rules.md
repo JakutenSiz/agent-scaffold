@@ -31,9 +31,9 @@ decision-ready summaries enter the main context.
   main agent is counted too and warns once at `warnAfterEdits` (a hard stop exists as
   `denyAfterEdits`, off by default): hand it to a worker. Measure the result with
   `node scripts/delegation-share.mjs --days 14`.
-- [R-02] **The agent tree is single-level.** Only the main agent delegates. A subagent
-  never spawns its own subagent; if the job is bigger than its brief, it stops and
-  reports back, and the main agent decides how to split it. (Unrestricted workers
+- [R-02] **The agent tree is single-level by default.** Only the main agent delegates.
+  Workers never spawn agents; if the job is bigger than its brief, a worker stops and
+  reports back, and whoever briefed it decides how to split it. (Unrestricted workers
   recurse and loop; measured, not theoretical.) **Opt-in exception:** with
   `delegation.managerTier: true` the main agent may open a `manager`
   (`.claude/agents/manager.md`, top model, no Edit/Write, writes no code) for one lane of a
@@ -43,6 +43,10 @@ decision-ready summaries enter the main context.
 - [R-03] Generic subagents inherit the main model unless told otherwise — always pass the
   mid model to a generic subagent unless the sub-task truly needs the top model. Prefer
   the defined agents: their model, effort and tools are pinned in `.claude/agents/`.
+  Agent files pin the model by alias (`opus` / `sonnet` / `haiku`), so a version bump
+  needs no file change. As of 2026-12-22 `opus` / `sonnet` resolve to Opus 5.6 / Sonnet 5.6
+  (Claude Code >= 2.1.354) and both default to `medium` effort. Start the main session on
+  `medium` too and raise it only when the work needs it.
 - [R-04] A brief to a worker is a spec: goal, files it owns, files NOT to touch, known
   traps, the narrow acceptance command, and an explicit "stop and report if X"
   threshold. A worker applies a wrong instruction as faithfully as a right one, so the

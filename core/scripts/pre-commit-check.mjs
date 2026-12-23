@@ -13,7 +13,7 @@
  *     Both built-ins run only when the commit is made in the config-root repo itself, and are
  *     silently skipped when the script file does not exist (partial installs stay usable).
  *   - instructions: CLAUDE.md, AGENTS.md, GEMINI.md, config.docs.workingRules or a
- *     .claude/{agents,skills} markdown file staged -> node scripts/instruction-drift.mjs --check
+ *     .claude/{agents,skills} markdown file, or the scaffold config, staged -> node scripts/instruction-drift.mjs --check
  *   - done-gate:    board staged and config.doneGate.command set -> node scripts/done-gate.mjs --staged
  *     (escape PRE_COMMIT_SKIP_DONE_GATE=1)
  *   - project checks: config.preCommit.checks = [{ id, command, whenStaged: [glob, ...] }].
@@ -102,7 +102,7 @@ export function planChecks(root, config, staged) {
       // in the environment (non-empty) is left alone and wins over the config.
       defaultEnv: config.coordination?.checkMode === 'warn' ? { COORDINATION_CHECK: 'warn' } : undefined });
   }
-  const instructionGlobs = ['/CLAUDE.md', '/AGENTS.md', '/GEMINI.md', config.docs?.workingRules, '.claude/{agents,skills}/**/*.md'];
+  const instructionGlobs = ['/CLAUDE.md', '/AGENTS.md', '/GEMINI.md', '/agent-scaffold.config.json', config.docs?.workingRules, '.claude/{agents,skills}/**/*.md'];
   // Root files are matched exactly: a slash-less glob would also match nested files of the same name.
   const instructions = staged.filter((f) => instructionGlobs.some((g) => g && globToRegExp(norm(g).replace(/^\//, '')).test(f)));
   if (instructions.length && config.instructionDrift?.mode !== 'off' && script('scripts/instruction-drift.mjs')) {

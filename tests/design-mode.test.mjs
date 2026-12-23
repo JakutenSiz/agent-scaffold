@@ -147,3 +147,10 @@ test('script: a valid topic appends one JSON line to the log', () => {
     assert.ok(!Number.isNaN(Date.parse(entry.ts)));
   });
 });
+
+test('only a real open command with a topic opens the mode', () => {
+  const src = fs.readFileSync(hookPath, 'utf8');
+  const re = new RegExp(src.match(/const DESIGN_OPEN_RE = \/(.+)\/;/)[1]);
+  for (const c of [OPEN, "node scripts/design-mode.mjs open 'a b'", 'cd /x && node scripts/design-mode.mjs open "x"', 'node /r/scripts/design-mode.mjs open x']) assert.ok(re.test(c), c);
+  for (const c of ['grep -rn "scripts/design-mode.mjs open" docs', 'cat a.md # node scripts/design-mode.mjs open "x"', 'node scripts/design-mode.mjs open', 'node scripts/design-mode.mjs open ""', 'node scripts/design-mode.mjs open " "']) assert.ok(!re.test(c), c);
+});

@@ -60,6 +60,7 @@ scripts/board-lint.mjs
 scripts/board-staleness.mjs
 scripts/coordination-archive.mjs
 scripts/delegation-share.mjs
+scripts/design-mode.mjs
 scripts/done-gate.mjs
 scripts/gate-record.mjs
 scripts/gate-table.mjs
@@ -69,6 +70,7 @@ scripts/git-hygiene-watch.mjs
 scripts/handoff-packet.mjs
 scripts/human-queue.mjs
 scripts/install-health.mjs
+scripts/instruction-drift.mjs
 scripts/lib/board-format.mjs
 scripts/lib/config.mjs
 scripts/lib/coordination-table.mjs

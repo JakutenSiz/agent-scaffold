@@ -68,6 +68,8 @@ const EDIT_DENY_AFTER = config.delegation.denyAfterEdits ?? 0;
 const COUNT_SHELL = config.delegation.countShell !== false;
 const DESIGN_DENY_AFTER = config.delegation.designDenyAfterReads ?? 25;
 const DESIGN_MINUTES = config.delegation.designMinutes ?? 45;
+// Anchored: the command itself with a topic, not a grep or a comment that mentions it.
+const DESIGN_OPEN_RE = /^\s*(?:cd\s+(?:"[^"]*"|'[^']*'|\S+)\s*&&\s*)?node\s+["']?[^"'|;&#]*scripts[\\/]design-mode\.mjs["']?\s+open\s+["']?\s*[^\s"']/;
 const WORKER_NAME = config.delegation.subagents?.worker || 'worker';
 const SCOUT_NAME = config.delegation.subagents?.scout || 'scout';
 const ANALYST_NAME = config.delegation.subagents?.analyst || 'analyst';
@@ -243,7 +245,7 @@ if (mode === 'pre') {
   if (SHELL_TOOLS.has(tool)) {
     const cmd = String(input.tool_input?.command || '');
     // Opening design mode is not a read. Only reachable by the main session (subagents exit above).
-    if (/scripts[\\/]design-mode\.mjs\s+open\b/.test(cmd)) {
+    if (DESIGN_OPEN_RE.test(cmd)) {
       try {
         writeFileSync(designFile, String(Date.now() + DESIGN_MINUTES * 60_000));
       } catch {}

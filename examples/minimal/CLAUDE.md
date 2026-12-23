@@ -85,7 +85,8 @@ session, and especially when the agent itself proposed it:
 
 Delegation-first: the main agent is the architect; `scout` explores, `analyst` explains
 a flow or a root cause, `worker` applies specs, `verifier` runs gates; cross-model review
-through a Codex lane. Single-level agent tree. A worker runs only the narrow check in
+through a Codex lane. Single-level agent tree by default (`delegation.managerTier` adds a
+manager level); workers never spawn agents. A worker runs only the narrow check in
 its spec; the full gates run once on the combined tree before the push. Sessions stay
 short: close one with the `handoff` skill when the job is done or at a stage boundary; never stop a long or autonomous job for the context warning (write the work note and keep going). Durable syntheses go to
 `reports/`, worker recipes to `specs/`, repeated procedures become

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expiredExperiments, singleLevelClaims } from '../core/scripts/instruction-drift.mjs';
+import { expiredExperiments, findDrift, singleLevelClaims } from '../core/scripts/instruction-drift.mjs';
 import { planChecks } from '../core/scripts/pre-commit-check.mjs';
 import { DEFAULTS } from '../core/scripts/lib/config.mjs';
 
@@ -95,4 +95,16 @@ test('pre-commit plans the check only when an instruction file is staged', () =>
   for (const f of ['README.md', 'src/CLAUDE.md', '.claude/hooks/x.mjs']) assert.equal(plan([f]), undefined, f);
   assert.equal(plan(['CLAUDE.md']).escapeEnv, 'INSTRUCTION_DRIFT');
   assert.equal(plan(['CLAUDE.md'], { ...DEFAULTS, instructionDrift: { mode: 'off' } }), undefined);
+});
+
+test('pre-commit also plans the check when the config is staged (managerTier may have changed)', () => {
+  assert.ok(planChecks(CORE, DEFAULTS, ['agent-scaffold.config.json']).some((c) => c.id === 'instruction-drift'));
+});
+
+test('the packaged instruction files are clean with the manager tier on', () => {
+  assert.deepEqual(findDrift(CORE, { ...DEFAULTS, delegation: { ...DEFAULTS.delegation, managerTier: true } }), []);
+  for (const f of ['CLAUDE.md.tmpl', 'AGENTS.md.tmpl', 'GEMINI.md.tmpl']) {
+    const text = readFileSync(path.join(CORE, 'templates', f), 'utf8');
+    assert.deepEqual([...singleLevelClaims(text), ...expiredExperiments(text)], [], f);
+  }
 });

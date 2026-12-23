@@ -1,5 +1,5 @@
 {
-  "packageVersion": "0.3.0",
+  "packageVersion": "0.4.0",
   "schemaVersion": 1,
   "files": {
     ".claude/agents/analyst.md": {
@@ -7,11 +7,11 @@
       "class": "engine"
     },
     ".claude/agents/manager.md": {
-      "sha256": "31afdac5f3a6a4147e1337561e7af63e7def14e4a7ebaeeed95d961d4759629b",
+      "sha256": "9a0e25867a80ff5fca2ddf36ddf34a5b75525e7922dbdd03373be1858cf82d18",
       "class": "engine"
     },
     ".claude/agents/scout.md": {
-      "sha256": "aedbb86331a253a2a5591f46e9234261be66cf7cd16fb13717f6e0ec5baa92de",
+      "sha256": "921cdffb776f223c81aa7c78d49878566872e9ae712923b1fff8cb0e49f01752",
       "class": "engine"
     },
     ".claude/agents/verifier.md": {
@@ -19,7 +19,7 @@
       "class": "engine"
     },
     ".claude/agents/worker.md": {
-      "sha256": "4e0b57f23835c2b20ace06c532b08b0a3da176a6ac418162fe7d2fecc1fe4009",
+      "sha256": "58c9505eae7e9117421bdca14196f3523ea06a4dd4b2e714bcd8ee5414a6e2c0",
       "class": "engine"
     },
     ".claude/hooks/codex-guard-adapter.mjs": {
@@ -67,7 +67,7 @@
       "class": "engine"
     },
     ".claude/hooks/read-guard.mjs": {
-      "sha256": "1c43ce3c0cf60c03ce1089282881de38745dbf72eb3792651e47d77c9e2e916f",
+      "sha256": "a5ba92a6567179f406a7ae310a3dfa73603ee9994cd957b14638cc4265ffda68",
       "class": "engine"
     },
     ".claude/hooks/secret-shield.mjs": {
@@ -95,11 +95,11 @@
       "class": "hybrid"
     },
     ".claude/skills/new-skill/SKILL.md": {
-      "sha256": "6d71b3a2e0d8b8d3c466252b5783c1010584dfa49bfa9afb630d3eb3c9cc611e",
+      "sha256": "8f63d68df09cf799636f6c24a5d478dca1fc72182dcaf4f7e058c98782194045",
       "class": "engine"
     },
     ".claude/skills/orchestrator/SKILL.md": {
-      "sha256": "16e6410942474e507bf40cb46744ab7c136f4d10fda4a340f9362a48d2efba0b",
+      "sha256": "5776be0450d1f7826f89ce35b64fa576a2e22eac0fe0e6a4350d51223af2e9fa",
       "class": "engine"
     },
     ".codex/config.toml": {
@@ -135,7 +135,7 @@
       "class": "seed"
     },
     "CLAUDE.md": {
-      "sha256": "2edfca649dedead2e19452912d5b9eb500fa97597704f79506357ec06c3924e3",
+      "sha256": "b55bbd04fc9993e4f978048e2b53f0d36780d0d402aba261b9f25030ec6ecdb7",
       "class": "seed"
     },
     "GEMINI.md": {
@@ -155,7 +155,7 @@
       "class": "seed"
     },
     "docs/agent-working-rules.md": {
-      "sha256": "0d4609ff6c56942c59e104bf0c06504158fe235c25efbef73508e77578449d48",
+      "sha256": "af7518411e17f87dc59be3d156ee0f843d0f4a29e611fcc91d34b5e63cc2f97c",
       "class": "hybrid"
     },
     "docs/memory-bank-guide-appendix.md": {
@@ -246,6 +246,10 @@
       "sha256": "91b0b65b79d01175bbc3241bfd1be8331e4143b25f1cbde374f0f0255868e052",
       "class": "engine"
     },
+    "scripts/design-mode.mjs": {
+      "sha256": "06087c89ffe9555a069d53a8f0d027f9862a1e74de756db66ed92e54e44d5b26",
+      "class": "engine"
+    },
     "scripts/done-gate.mjs": {
       "sha256": "1384fed51280d5ee478954548b795e42853bbdf44ff12bf7bd3ed317c903160b",
       "class": "engine"
@@ -282,12 +286,16 @@
       "sha256": "768882dcf0438d52136956aac53c77c702486e987d37c62551cd9fdeba4c91bf",
       "class": "engine"
     },
+    "scripts/instruction-drift.mjs": {
+      "sha256": "d61dfb05e992f8fb9bcb007bbd5a2a8f9fb535181957b93ac7eb6d64c9b7d81d",
+      "class": "engine"
+    },
     "scripts/lib/board-format.mjs": {
       "sha256": "c1d4ecfbd662950e6bb8ab5a942f49f3eaf19a33f82d0d6247657e43ad8c2f17",
       "class": "engine"
     },
     "scripts/lib/config.mjs": {
-      "sha256": "fe29da9c26c893db0909c256c2abb03e66bf555ed1e5bbd5a41821900cb45648",
+      "sha256": "e035294481d8f02b991daf09903c5d557626f91e283423d498b90cdd87d0e6f0",
       "class": "engine"
     },
     "scripts/lib/coordination-table.mjs": {
@@ -295,7 +303,7 @@
       "class": "engine"
     },
     "scripts/lib/gates.mjs": {
-      "sha256": "3e5bc218fd8c5a1f442bc1744bfc79fee884b83423158cff0630ede77998a11b",
+      "sha256": "a4d887b89f059d2dd12f90eaedae7f10d7dfc540ab3f66f537744357d11bdf0c",
       "class": "engine"
     },
     "scripts/lib/git-hygiene-common.mjs": {
@@ -335,7 +343,7 @@
       "class": "engine"
     },
     "scripts/pre-commit-check.mjs": {
-      "sha256": "4d944c42c1cff6c92cb9c5ba78695ff5e03a0be059a3bf2b6454a9eb3febb223",
+      "sha256": "d918e5227d7a8a47e9d35fbf544f29cc6cc2911308d6ca7a87babe4a16027446",
       "class": "engine"
     },
     "scripts/pre-push-check.mjs": {
@@ -363,7 +371,7 @@
       "class": "engine"
     },
     "specs/README.md": {
-      "sha256": "c353c349404496cc4540dcb6abbd957cd4d8d7fdbae789461b68222292361164",
+      "sha256": "cbe778c9fdf6fb9f7c61d29bbc5915013c1c7fa0502b804113858a7d92b50a17",
       "class": "seed"
     },
     "task-board-archive.md": {
