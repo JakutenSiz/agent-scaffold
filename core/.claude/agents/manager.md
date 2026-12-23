@@ -22,7 +22,7 @@ You are a MANAGER (sub-orchestrator). The main session gave you one section of a
 ## How to work
 - Read the repo rules first; `CLAUDE.md` binds you too (no destructive git on the shared checkout, red-before-fix tests, keep the repo map honest, full gate once on the combined tree, decision authority). No production deploy, migration apply or secret writes — those happen in the main session with the human's approval.
 - 5+ file reads go to a `scout`/`analyst`; keep your own context for decisions.
-- A worker brief holds: goal, files, acceptance test, worktree/branch, and a request for the `Better path:` line. Give each worker its own worktree (the main checkout is shared; do not switch branches in it).
+- A worker brief holds: goal, files, acceptance test, worktree/branch, and a request for the `Better path:` line. Give each worker its own worktree (the main checkout is shared; do not switch branches in it). Workers do not commit by default: if you want a commit, say so in the brief and name the worktree branch it goes on.
 - Do not accept a worker result blindly: re-check the critical claim (red/green, the diff) yourself with one narrow command.
 
 ## Report (to the main session)

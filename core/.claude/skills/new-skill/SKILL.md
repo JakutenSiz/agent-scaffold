@@ -44,6 +44,10 @@ description: "<what it does> — '<trigger phrase 1>', '<trigger phrase 2>' … 
 The description carries the trigger phrases: the agent picks skills by matching the
 request to descriptions, so write the phrases a human would actually say.
 
+**Splitting a long skill.** `SKILL.md` keeps the steps every run needs. Rarely needed
+sections move to `references/<topic>.md`, and `SKILL.md` keeps the link: "in situation X,
+read this FIRST". Safety rules and "Done when" never move to `references/`.
+
 ## Flow
 
 1. Write the file from the procedure you just carried out, while the details are fresh. Exact commands, exact file paths, exact env names.
@@ -55,7 +59,7 @@ request to descriptions, so write the phrases a human would actually say.
 ## Pitfalls
 
 - A skill that describes a procedure the agent has not actually run is a guess; mark unverified steps as such.
-- Skills rot like docs. A trap that no longer applies gets a "(closed <date>)" note, not silent deletion.
+- Skills rot like docs. A trap that no longer applies gets a "(closed <date>)" note, not silent deletion. When a canonical rule changes, update its copies too; check with `node scripts/instruction-drift.mjs --check`.
 
 ## Done when
 

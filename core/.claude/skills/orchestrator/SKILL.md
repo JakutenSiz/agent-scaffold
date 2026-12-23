@@ -31,6 +31,22 @@ Read the `Better path:` line of every worker report. Each one that is not `none`
 enters the design, or the spec records in one sentence "not adopted because …". A rejected
 idea carries `Reopen if: <condition>`: a rejection is evidence, not a lock.
 
+## 2a. Design mode (large jobs only)
+
+Use it when the job is large or very large and a wrong design would be expensive: before
+writing the specs.
+
+- **Read the key files yourself.** Read the 2-3 files the decision rests on at the source,
+  not from a summary. First run `node scripts/design-mode.mjs open "<topic>"`: for 45
+  minutes the read deny threshold is 25, for the main session only. Wide sweeps still go
+  to workers; this mode is for deep reading.
+- **Divergent design.** Give the same problem separately to an `analyst` and to a
+  cross-model lane. The brief holds the problem, the constraints and the acceptance
+  criterion, but NOT the solution you have in mind (no anchoring). Each returns one
+  approach, its risks and what it changes. Compare them with your own in a table; the
+  spec gets a "Why this way" section with the chosen path and the parts taken from the
+  others.
+
 ## 3. Specs
 
 One folder `specs/YYYYMMDD-<job>/`, one file per part, using the template in
@@ -38,11 +54,15 @@ One folder `specs/YYYYMMDD-<job>/`, one file per part, using the template in
 command, decision rights, commit authority. Add a board item for the job (code
 `<MMDD>-<slug>`) and claim it in the coordination file. Split parts so that no two touch the same file.
 
+Give the worker the whole job and how it will be checked up front. Hand over the reference
+itself (the file or the example) instead of describing it. Do not re-run a green gate when
+the code has not changed.
+
 ## 4. Distribution
 
 - Independent parts → parallel `worker` subagents (or cross-model lanes) with disjoint file ownership, each with its spec path as the whole brief plus the "do not touch" list.
 - Parts sharing a file → the same worker, in order.
-- State commit authority explicitly in every brief (default: no commit). A worker that may not commit leaves the tree; the orchestrator commits per part with a scoped `git add` of the listed files.
+- State commit authority explicitly in every brief. Default: no commit. The exception: the brief gives the worker a separate worktree branch and asks it to commit there. No worker commits in the main checkout and no worker pushes. A worker that may not commit leaves the tree; the orchestrator commits per part with a scoped `git add` of the listed files.
 
 ## 4a. Two levels: managers (opt-in)
 
@@ -69,6 +89,11 @@ test is green before B starts. Red → back to the worker with the file:line, no
 orchestrator's own hands. Green → evidence into
 the board item, claim to done, spec folder archived, `activeContext.md`/`progress.md`
 updated, `repoMap.md` updated for new files.
+
+**Fresh eyes.** Work that is judged by eye or by judgment (UI, video, copy, design) gets a
+critique from a fresh subagent that did not do the work. Its brief holds the goal, the
+reference and the output, not your own opinion. At most two rounds, then the architect
+decides.
 
 ## Pitfalls
 
