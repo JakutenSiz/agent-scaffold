@@ -68,7 +68,8 @@ test('(a) SessionStart: valid JSON, no module or runtime errors, no noise lines 
     assert.match(note, /^my-project session note:/);
     // Everything before the numbered guidance is a status line; a fresh project has none.
     // The memory bank still holds the template placeholders until the bootstrap fills them: that line is expected.
-    const head = note.split('\n').slice(1).filter((l) => !/^\d\) |^Full working rules:|^memory bank: /.test(l));
+    // gitleaks is a tool of the machine, not of the project: CI runners do not have it.
+    const head = note.split('\n').slice(1).filter((l) => !/^\d\) |^Full working rules:|^memory bank: |^install health: gitleaks is not installed/.test(l));
     assert.deepEqual(head, [], `noise lines: ${head.join(' | ')}`);
   } finally { p.cleanup(); }
 });
