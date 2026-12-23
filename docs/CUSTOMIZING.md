@@ -14,7 +14,8 @@ the hooks or scripts.
 | `coordination` | File and archive names, ceilings, `staleClaimDays` (a claim older than this is reported at session start). |
 | `memoryBank` | Dir name, ceilings, window in days, `pendingPhrases` (an entry containing one of these is never archived — add your language's words), `mapBudgetBytes` (how much of the repo map the map-guardian injects on a first edit). |
 | `docs` | Where reports and specs live; paths of the canonical rule files, the memory-bank schema and the tool-traps file. |
-| `delegation` | Read thresholds for the read-guard, `countShell` (count `cat`/`grep` through the shell as reads), `warnAfterEdits` / `denyAfterEdits` (0 = never deny), subagent names if you rename them. |
+| `delegation` | Read thresholds for the read-guard, `countShell` (count `cat`/`grep` through the shell as reads), `warnAfterEdits` / `denyAfterEdits` (0 = never deny), subagent names if you rename them, `designDenyAfterReads` (25) / `designMinutes` (45) for design mode. |
+| `instructionDrift` | `mode`: `block` (default) / `warn` / `off` for the commit-time stale-instruction check (`minimal` profile: `warn`). |
 | `session` | `autoPull` (root), `autoPullRepos` (fast-forward a lagging repo when its tree is clean and it is on its deploy or default branch), `ensureHooksPath`, `staleDocHours`, the skill list shown in the SessionStart note, `lines` (see below), `context` (thresholds of the context watch, the hand-over skill's name). |
 | `git` | `protectedBranches` (never cleaned up, never deletable by push); `shield.escapeEnv` and `shield.forbiddenCommands` (extra denied shell commands, see below); `hygiene` (age thresholds, `autoClean`, the ignore file). |
 | `preCommit` | `checks`: your own commit-time checks (see below). |
@@ -53,7 +54,7 @@ the default list as a whole, so copy the defaults from the example config first.
 
 ## Adding a commit-time check
 
-Board lint and the coordination check are built in. Your own go into `preCommit.checks`:
+Board lint, the coordination check and the stale-instruction check are built in. Your own go into `preCommit.checks`:
 
 ```json
 { "id": "migrations", "command": "node scripts/migration-lint.mjs {files}", "whenStaged": ["db/migrations/*.sql"] }
@@ -106,6 +107,28 @@ set `"delegation": { "managerTier": true }`. An agent of type `manager`
 (`.claude/agents/manager.md`) may then open only the four worker types
 (`delegation.subagents` names are honoured); read-guard denies every other spawn. The file is
 installed either way and stays inert while the key is false. Not part of any profile.
+
+## Design mode
+
+Design work sometimes needs the main session to read a few key files in depth.
+`node scripts/design-mode.mjs open "<topic>"` raises the read deny threshold to
+`delegation.designDenyAfterReads` (25) for `delegation.designMinutes` (45). Only the main
+session can open it, and a new user prompt does not end it. It never tightens a limit:
+`denyAfterReads: 0` stays "never deny" and a value above the design threshold is kept.
+Each request is appended to `.claude/.read-guard/design-mode.jsonl`.
+
+## Stale instructions
+
+When an `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, the working-rules file or a markdown file
+under `.claude/agents/` or `.claude/skills/` is staged, `scripts/instruction-drift.mjs --check`
+reads all of them and reports `file:line` for:
+
+- `EXPERIMENTAL (<YYYY-MM-DD> - <YYYY-MM-DD>)` labels (hyphen, en dash or `..`) whose end date
+  has passed. Label trial rules this way so they cannot quietly become permanent.
+- with `delegation.managerTier: true`, agent-context lines that still call the tree
+  "single-level" without "by default", "unless" or "managerTier".
+
+`instructionDrift.mode` sets `block` / `warn` / `off`; `INSTRUCTION_DRIFT=skip` skips one commit.
 
 ## Disabling a guard
 

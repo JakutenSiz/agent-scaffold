@@ -59,6 +59,15 @@ It is off by default because each manager is a top-model context; `manager.md` i
 installed (an engine file) but inert while the key is false, since the recursion gate then
 denies every spawn it makes.
 
+A fixed read limit is wrong for design work, where the architect has to see the few key
+files itself; summaries lose what the decision hangs on. Turning the guard off would not
+come back on by itself, so design mode is time-boxed, logged, main-session only and can
+only loosen the limit.
+
+A rule that changes usually has copies in agent and skill files, and agents follow
+whichever copy they read; trial rules also outlive their end date unnoticed. The
+instruction-drift check makes both a red commit instead of relying on someone to remember.
+
 ## Memory bank per repo
 
 Agents forget between sessions; humans forget between weeks. The memory bank is the
