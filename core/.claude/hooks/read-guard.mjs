@@ -15,13 +15,17 @@
 //           counter). An in-place edit command (sed -i, perl -pi, node -e writeFileSync)
 //           feeds the edit counter instead (see `edit`). Anything else is not counted.
 //         - Agent/Workflow/Task: RESETS both counters — delegating renews the allowance.
+//         - Design mode: the main session running `node scripts/design-mode.mjs open "<topic>"`
+//           raises the read deny threshold to delegation.designDenyAfterReads for
+//           delegation.designMinutes. It only ever relaxes: a threshold of 0 (never deny)
+//           stays 0 and a normal threshold above the design one is kept.
 //   post  (PostToolUse Read|Grep|Glob|Bash|PowerShell): soft reminder at warnAfterReads
 //         (for Bash/PowerShell only after commands classified as reads).
 //   edit  (PreToolUse Edit|Write): separate edit counter for the main session.
 //         At exactly warnAfterEdits: one-time additionalContext reminder. Past
 //         denyAfterEdits (0 = off, the default): the call is DENIED with a "hand this
 //         to a worker" message.
-//   reset (UserPromptSubmit): reset both counters + prune stale state files.
+//   reset (UserPromptSubmit): reset both counters + prune stale state files (design mode survives).
 //
 // SUBAGENT DETECTION: a subagent shares the same session_id as the main
 // session, so mains.txt alone cannot tell them apart. The real signal is
@@ -62,6 +66,8 @@ const EDIT_WARN_AT = config.delegation.warnAfterEdits ?? 15;
 // 0 = never deny (default). The source project only ever warned; a project that wants the hard stop sets a number.
 const EDIT_DENY_AFTER = config.delegation.denyAfterEdits ?? 0;
 const COUNT_SHELL = config.delegation.countShell !== false;
+const DESIGN_DENY_AFTER = config.delegation.designDenyAfterReads ?? 25;
+const DESIGN_MINUTES = config.delegation.designMinutes ?? 45;
 const WORKER_NAME = config.delegation.subagents?.worker || 'worker';
 const SCOUT_NAME = config.delegation.subagents?.scout || 'scout';
 const ANALYST_NAME = config.delegation.subagents?.analyst || 'analyst';
@@ -81,6 +87,7 @@ const sid = String(input.session_id || 'nosession').replace(/[^\w-]/g, '').slice
 const cntFile = path.join(stateDir, sid + '.cnt');
 const editFile = path.join(stateDir, sid + '.edit');
 const mainsFile = path.join(stateDir, 'mains.txt');
+const designFile = path.join(stateDir, sid + '.design'); // content: expiry, epoch ms
 const mode = process.argv[2] || 'post';
 
 function isMainSession() {
@@ -111,6 +118,19 @@ function removeFile(file) {
 }
 function emit(event, fields) {
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: event, ...fields } }));
+}
+
+// The read deny threshold in force now. Removes an expired design-mode file.
+function denyThreshold() {
+  let expires;
+  try {
+    expires = parseInt(readFileSync(designFile, 'utf8'), 10);
+  } catch {
+    return DENY_AFTER;
+  }
+  if (expires > Date.now()) return DENY_AFTER > 0 ? Math.max(DENY_AFTER, DESIGN_DENY_AFTER) : DENY_AFTER;
+  removeFile(designFile);
+  return DENY_AFTER;
 }
 
 function readDenyReason(n, extra) {
@@ -160,7 +180,7 @@ if (mode === 'reset') {
   removeFile(editFile);
   try {
     for (const e of readdirSync(stateDir)) {
-      if (e === 'mains.txt') continue;
+      if (e === 'mains.txt' || e === 'design-mode.jsonl') continue; // session registry, design-mode log
       const p = path.join(stateDir, e);
       if (Date.now() - statSync(p).mtimeMs > 86_400_000) unlinkSync(p);
     }
@@ -195,8 +215,8 @@ if (isSubagent) {
     emit('PreToolUse', {
       permissionDecision: 'deny',
       permissionDecisionReason:
-        `[read-guard] YOU ARE A SUBAGENT (${WORKER_NAME}). A subagent cannot spawn its own subagent — the agent ` +
-        'tree is single-level: only the main agent delegates. Finish the task yourself; if the scope is bigger ' +
+        `[read-guard] YOU ARE A SUBAGENT (${WORKER_NAME}). A subagent cannot spawn its own subagent — workers ` +
+        `never spawn agents; only the main agent ${MANAGER_TIER ? "(and a 'manager') delegates" : 'delegates'}. Finish the task yourself; if the scope is bigger ` +
         'than what you were given, STOP and report back to the main agent (what you found, what remains, how it ' +
         'should be split). The main agent will open a new subagent if needed.',
     });
@@ -221,12 +241,27 @@ if (mode === 'pre') {
   }
 
   if (SHELL_TOOLS.has(tool)) {
-    if (!COUNT_SHELL) process.exit(0);
     const cmd = String(input.tool_input?.command || '');
+    // Opening design mode is not a read. Only reachable by the main session (subagents exit above).
+    if (/scripts[\\/]design-mode\.mjs\s+open\b/.test(cmd)) {
+      try {
+        writeFileSync(designFile, String(Date.now() + DESIGN_MINUTES * 60_000));
+      } catch {}
+      const limit = denyThreshold();
+      emit('PreToolUse', {
+        additionalContext:
+          '[read-guard] Design mode opened' +
+          (limit > 0 ? `: reads are denied past ${limit} for ${DESIGN_MINUTES} min` : ': reads are not denied under this config') +
+          '. Deep-read only the key files.',
+      });
+      process.exit(0);
+    }
+    if (!COUNT_SHELL) process.exit(0);
     if (isReadCommand(cmd)) {
       const n = readNumber(cntFile) + 1;
       writeNumber(cntFile, n);
-      if (DENY_AFTER > 0 && n > DENY_AFTER) {
+      const limit = denyThreshold();
+      if (limit > 0 && n > limit) {
         emit('PreToolUse', {
           permissionDecision: 'deny',
           permissionDecisionReason: readDenyReason(n, '(Reading through Bash/PowerShell with cat/grep/sed -n counts too.)'),
@@ -241,7 +276,8 @@ if (mode === 'pre') {
 
   const n = readNumber(cntFile) + 1;
   writeNumber(cntFile, n);
-  if (DENY_AFTER > 0 && n > DENY_AFTER) {
+  const limit = denyThreshold();
+  if (limit > 0 && n > limit) {
     emit('PreToolUse', { permissionDecision: 'deny', permissionDecisionReason: readDenyReason(n) });
   }
   process.exit(0);
@@ -253,10 +289,11 @@ if (SHELL_TOOLS.has(tool)) {
   if (!isReadCommand(String(input.tool_input?.command || ''))) process.exit(0);
 }
 if (readNumber(cntFile) === WARN_AT) {
+  const limit = denyThreshold();
   emit('PostToolUse', {
     additionalContext:
       `[read-guard] ${WARN_AT} reads/searches have happened in the main context this turn. ` +
-      (DENY_AFTER > 0 ? `Anything past ${DENY_AFTER} is DENIED — if` : 'If') +
+      (limit > 0 ? `Anything past ${limit} is DENIED — if` : 'If') +
       ` this looks like it will keep growing, hand off to '${SCOUT_NAME}'/'${ANALYST_NAME}' now ` +
       '(write down what you have learned as a brief) so it can return a summary to you.',
   });

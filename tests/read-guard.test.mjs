@@ -180,7 +180,7 @@ test('recursion gate: a subagent spawning Agent/Task/Workflow is denied', () => 
     for (const tool of ['Agent', 'Task', 'Workflow']) {
       const o = out(run(env, { mode: 'pre', sid: 'sid-rec', tool, agentId: 'w-1' }));
       assert.equal(o.hookSpecificOutput.permissionDecision, 'deny', tool);
-      assert.match(o.hookSpecificOutput.permissionDecisionReason, /single-level/);
+      assert.match(o.hookSpecificOutput.permissionDecisionReason, /workers never spawn agents/);
     }
     // the main session may delegate
     assert.equal(run(env, { mode: 'pre', sid: 'sid-rec', tool: 'Agent' }).stdout, '');
@@ -208,7 +208,7 @@ test('manager tier (opt-in): a manager may open only scout/analyst/worker/verifi
     // a non-manager subagent stays denied even for a worker type
     const w = out(run(env, { mode: 'pre', sid: 'sid-mgr', tool: 'Agent', agentId: 'w-1', agentType: 'worker', spawnType: 'scout' }));
     assert.equal(w.hookSpecificOutput.permissionDecision, 'deny');
-    assert.match(w.hookSpecificOutput.permissionDecisionReason, /single-level/);
+    assert.match(w.hookSpecificOutput.permissionDecisionReason, /workers never spawn agents/);
   } finally {
     env.cleanup();
   }
@@ -220,7 +220,7 @@ test('manager tier is off by default: a manager spawning a worker type is denied
     try {
       const o = out(run(env, { mode: 'pre', sid: 'sid-mgr-off', tool: 'Agent', agentId: 'm-1', agentType: 'manager', spawnType: 'worker' }));
       assert.equal(o.hookSpecificOutput.permissionDecision, 'deny');
-      assert.match(o.hookSpecificOutput.permissionDecisionReason, /single-level/);
+      assert.match(o.hookSpecificOutput.permissionDecisionReason, /workers never spawn agents/);
     } finally {
       env.cleanup();
     }

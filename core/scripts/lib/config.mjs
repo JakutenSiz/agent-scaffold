@@ -56,6 +56,9 @@ export const DEFAULTS = {
     // managerTier: opt-in second level. true = an agent of type 'manager' (core/.claude/agents/manager.md)
     // may open scout/analyst/worker/verifier; everything else stays denied. false = single-level tree.
     managerTier: false,
+    // Design mode (scripts/design-mode.mjs): the read deny threshold for that many minutes.
+    // It never tightens: denyAfterReads 0 stays 0, a higher denyAfterReads is kept.
+    designDenyAfterReads: 25, designMinutes: 45,
     subagents: { scout: 'scout', analyst: 'analyst', worker: 'worker', verifier: 'verifier' },
   },
   session: {
